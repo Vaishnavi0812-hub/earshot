@@ -70,7 +70,7 @@ export function LiveCallPanel({
             <span className={`pill pill-${OUTCOME_COPY[call.outcome ?? ""]?.tone ?? "dusk"}`}>{OUTCOME_COPY[call.outcome ?? ""]?.label ?? call.status}</span>
           )}
           <span className="pill">{MODE_COPY[call.mode]}</span>
-          {call.mode !== "sim" && <span className="mono dim">{formatPhone(other)}</span>}
+          {(call.mode === "live" || call.mode === "drill") && other && <span className="mono dim">{formatPhone(other)}</span>}
         </div>
         <span className="mono livecall-clock">{duration(call.startedAt, call.endedAt)}</span>
       </div>

@@ -74,7 +74,7 @@ export default function CallView() {
   );
 }
 
-function Debrief({ call, waiting }: { call: CallRecord; waiting: boolean }) {
+export function Debrief({ call, waiting }: { call: CallRecord; waiting: boolean }) {
   const s = call.summary;
   const score = call.score;
   return (

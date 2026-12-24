@@ -1,10 +1,10 @@
 import { motion } from "framer-motion";
 import { Keyboard, Mic, MicOff, PhoneOff, Send, Volume2, VolumeX } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useToast } from "../components/ui";
-import { wsUrl, type Scenario } from "../lib/api";
-import { useLiveFeed } from "../lib/live";
+import { wsUrl, type LiveEvent, type Scenario } from "../lib/api";
+import { emptyCall, reduceCall, type CallState } from "../lib/live";
 import { LiveCallPanel } from "./LiveCall";
 
 /* Minimal typing for the Web Speech API, which TypeScript's DOM lib doesn't include. */
@@ -48,9 +48,25 @@ function pickVoice(lang: string, avoid?: SpeechSynthesisVoice | null) {
   return pool.find((v) => v !== avoid && /natural|neural|google|samantha|daniel/i.test(v.name)) ?? pool.find((v) => v !== avoid) ?? pool[0] ?? null;
 }
 
-export function Simulator({ scenario, verifyContactId, protectedName, onExit }: { scenario: Scenario; verifyContactId: string | null; protectedName: string; onExit: () => void }) {
-  const feed = useLiveFeed();
+export function Simulator({
+  scenario,
+  verifyContactId,
+  protectedName,
+  onExit,
+  endpoint = "/ws/sim",
+  renderEnded,
+}: {
+  scenario: Scenario;
+  verifyContactId: string | null;
+  protectedName: string;
+  onExit: () => void;
+  /** /ws/sim for the signed-in family, /ws/demo for the public try-it page. */
+  endpoint?: "/ws/sim" | "/ws/demo";
+  /** Replaces the default end-of-session panel; receives the finished call once its debrief arrives. */
+  renderEnded?: (call: CallState["call"], restart: () => void) => ReactNode;
+}) {
   const toast = useToast();
+  const [callState, setCallState] = useState<CallState>(emptyCall);
   const [state, setState] = useState<SimState>("idle");
   const [callId, setCallId] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -93,23 +109,28 @@ export function Simulator({ scenario, verifyContactId, protectedName, onExit }: 
 
   const start = useCallback(() => {
     setState("connecting");
+    setCallState(emptyCall());
+    ws.current?.close();
     buffers.current = {};
-    const sock = new WebSocket(wsUrl("/ws/sim"));
+    const sock = new WebSocket(wsUrl(endpoint));
     ws.current = sock;
     sock.onopen = () => sock.send(JSON.stringify({ type: "start", scenarioId: scenario.id, verifyContactId }));
     sock.onmessage = (m) => {
-      let data: { type: string; callId?: string; error?: string; message?: RelayOut };
+      let data: { type: string; callId?: string; error?: string; message?: RelayOut; event?: LiveEvent };
       try {
         data = JSON.parse(String(m.data));
       } catch {
         return;
       }
-      if (data.type === "started" && data.callId) {
+      if (data.type === "event" && data.event) {
+        const ev = data.event;
+        setCallState((s) => reduceCall(s, ev));
+      } else if (data.type === "started" && data.callId) {
         setCallId(data.callId);
         setState("live");
       } else if (data.type === "error") {
         toast(data.error ?? "Simulator error", "error");
-        setState("ended");
+        setState((s) => (s === "connecting" ? "idle" : "ended"));
       } else if (data.type === "relay" && data.message) {
         const msg = data.message;
         if (msg.type === "text") {
@@ -129,7 +150,7 @@ export function Simulator({ scenario, verifyContactId, protectedName, onExit }: 
     };
     sock.onclose = () => setState((s) => (s === "connecting" ? "idle" : "ended"));
     sock.onerror = () => toast("Couldn't connect to the simulator", "error");
-  }, [scenario.id, verifyContactId, speak, toast]);
+  }, [scenario.id, verifyContactId, speak, toast, endpoint]);
 
   useEffect(() => {
     // Some browsers load voices asynchronously.
@@ -196,7 +217,6 @@ export function Simulator({ scenario, verifyContactId, protectedName, onExit }: 
     window.speechSynthesis?.cancel();
   };
 
-  const callState = callId ? feed.calls[callId] : undefined;
 
   if (state === "idle" || state === "connecting") {
     return (
@@ -230,7 +250,7 @@ export function Simulator({ scenario, verifyContactId, protectedName, onExit }: 
 
   return (
     <div className="sim">
-      {callState?.call ? (
+      {callState.call ? (
         <LiveCallPanel state={callState} protectedName={protectedName} compact onSimAnswer={(verificationId, answer) => send({ type: "verify", verificationId, answer })} />
       ) : (
         <div className="card card-pad">
@@ -295,6 +315,12 @@ export function Simulator({ scenario, verifyContactId, protectedName, onExit }: 
             </button>
           </div>
         </motion.div>
+      ) : renderEnded ? (
+        renderEnded(callState.call, () => {
+          ws.current?.close();
+          setCallId(null);
+          setState("idle");
+        })
       ) : (
         <div className="card card-pad row wrap">
           <span className="grow dim">The simulation has ended. The debrief is saved with the call.</span>

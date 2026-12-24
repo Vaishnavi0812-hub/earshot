@@ -69,6 +69,16 @@ flowchart LR
    - Saying **"Guardian"** or pressing **0** opens a private consultation.
 5. The call ends when the persona gives up, the person complies, the person hangs up, or the time limit is reached. The guardian debriefs, then a resilience score and a model-written summary are stored. If the person hung up, the debrief goes by SMS.
 
+### Practice line (dial-in, for anyone)
+1. Anyone who rings the Earshot number hears a keypad menu (`<Gather>`): 1 grandchild in trouble, 2 tax agency, 3 bank fraud, 4 tech support, 5 a genuine call. This happens when `INBOUND_MODE=demo`, or in `auto` mode while no protected person is set up or when the protected person rings in themselves.
+2. `/twilio/voice/practice-choice` creates a drill and returns Conversation Relay TwiML, so the call runs the same DrillSession as above.
+3. Nothing outbound is placed for verification. An announced stand-in ("Jake", who exists only for practice) answers the check after a few seconds and says it wasn't him. The whispers say plainly that this is the practice version.
+
+### Public try-it page (`/try`)
+1. `GET /api/demo` is public. It lists scenarios and, when the practice line is live, its number.
+2. `/ws/demo` runs a text and voice simulator in the browser: browser speech recognition and synthesis, with the same guardian brain and persona as a phone drill.
+3. The visitor answers the verification check as the stand-in. Demo calls use a fixed demo household, are rate limited per IP and globally (`PUBLIC_DEMO_PER_HOUR`), are capped at 4 minutes, never appear in the family's call history, and are deleted after 24 hours.
+
 ### Live protection
 1. An inbound call reaches the Earshot number:
    - **blocked** numbers are rejected;
@@ -90,4 +100,12 @@ flowchart LR
 - **`applicationReconnect`**: sessions are keyed by CallSid and survive socket drops. Outbound messages are buffered while detached, and a 6-second grace period applies before a session is treated as over.
 - **Graceful degradation**: model unavailable, slow or declined leads to scripted persona lines and template guardian lines. A missing contact or missing telephony gives honest guidance rather than a pretend check.
 - **Privacy**: every transcript fragment passes `redact()` (spoken or written digit runs of 4 or more) **before** storage, the dashboard feed or any model call. Safe words are never returned by the API.
+- **Disclosure interception**: lead-ins ("my card number is") and offers ("should I read you the code?") both trigger a stop before any digits are spoken.
+- **Safe startup**: with `PUBLIC_BASE_URL` set or `NODE_ENV=production`, the server refuses to start without an `ACCESS_CODE` of at least 8 characters and a `SESSION_SECRET` of at least 32 characters, and refuses to skip Twilio signature checks.
+- **Browser hardening**: Content-Security-Policy (self-only scripts, no framing), Permissions-Policy (microphone for this site only), nosniff, a strict referrer policy, and immutable caching only for hashed assets.
 - **Abuse controls**: an access-code session with a signed httpOnly cookie, login and drill rate limits, a destination country allow-list, OTP consent before any practice call, and a disclosure at the start of every practice call.
+
+## Running it
+- `npm run setup` installs both packages; `npm run build` builds the web app and the server; `npm start` serves everything from one port.
+- `npm run dev:server` and `npm run dev:web` run with reload during development; `npm test` runs the server test suite.
+- The `Dockerfile` builds a production image that runs as a non-root user, keeps the database on a `/data` volume and checks `/api/health`.

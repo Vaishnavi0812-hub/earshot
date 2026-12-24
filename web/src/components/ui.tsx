@@ -187,11 +187,12 @@ export function VerificationCard({ v, onSimAnswer }: { v: Verification; onSimAns
               : v.status === "failed"
                 ? "Couldn't start the check"
                 : `Checking with ${v.contactName ?? "family"}…`;
+  const simulated = v.channels.some((c) => c === "simulator" || c === "practice");
   const stepIndex = VSTEPS.indexOf(v.status as (typeof VSTEPS)[number]);
   return (
     <motion.div className={`vcard vcard-${tone}`} layout initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}>
       <div className="spread">
-        <span className="eyebrow">Out-of-band verification</span>
+        <span className="eyebrow">{simulated ? "Simulated verification" : "Out-of-band verification"}</span>
         <span className={`pill pill-${tone}`}>
           {!done && <span className="dot dot-live" />}
           {v.status.replace("-", " ")}
@@ -201,7 +202,7 @@ export function VerificationCard({ v, onSimAnswer }: { v: Verification; onSimAns
       <div className="vcard-claim">
         <span className="muted">Caller claimed:</span> “{v.claimText}”
       </div>
-      {v.claimKind === "family" && !done && (
+      {v.claimKind === "family" && !done && !simulated && (
         <div className="vsteps">
           {["Calling saved number", "Ringing", "Asking"].map((label, i) => (
             <div key={label} className={`vstep ${i <= stepIndex ? "on" : ""}`}>

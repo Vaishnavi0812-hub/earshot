@@ -1,0 +1,19 @@
+{
+  "name": "earshot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A voice guardian for older adults, built on Twilio Conversation Relay.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "setup": "npm ci --prefix server && npm ci --prefix web",
+    "build": "npm run build --prefix web && npm run build --prefix server",
+    "start": "npm start --prefix server",
+    "dev:server": "npm run dev --prefix server",
+    "dev:web": "npm run dev --prefix web",
+    "typecheck": "npm run typecheck --prefix server && npm run typecheck --prefix web",
+    "test": "npm test --prefix server"
+  }
+}

@@ -108,6 +108,8 @@ export class GuardianBrain {
     if (!d) return false;
     this.interceptedTurn = this.turn;
     this.disclosureAttempts++;
+    // Being asked for (or offering) a code or number is the extraction stage, whatever was heard before.
+    if (!this.analysis && STAGE_ORDER.indexOf(this.stage) < STAGE_ORDER.indexOf("extraction")) this.stage = "extraction";
     this.bumpRisk(Math.max(this.risk, 80), "rules");
     this.whisper(lines.stopDisclosure(this.opts.household.protectedName, d.kind), "critical", "stop-disclosure");
     return true;

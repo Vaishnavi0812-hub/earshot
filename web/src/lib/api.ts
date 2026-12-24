@@ -1,4 +1,4 @@
-export type CallMode = "drill" | "live" | "sim";
+export type CallMode = "drill" | "live" | "sim" | "demo";
 export type CallStatus = "queued" | "ringing" | "in-progress" | "completed" | "failed" | "no-answer" | "busy" | "canceled";
 
 export interface CallSummary {

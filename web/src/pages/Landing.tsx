@@ -43,9 +43,14 @@ export default function Landing() {
           <a href="#practice">Practice calls</a>
           <a href="#twilio">Built on Twilio</a>
         </div>
-        <Link to="/app" className="btn btn-sm">
-          Open dashboard <ArrowRight size={15} />
-        </Link>
+        <div className="row" style={{ gap: 6 }}>
+          <Link to="/app" className="btn btn-sm btn-ghost lnav-dash">
+            Dashboard
+          </Link>
+          <Link to="/try" className="btn btn-sm btn-primary">
+            Try it <ArrowRight size={15} />
+          </Link>
+        </div>
       </nav>
 
       {/* ---------- hero ---------- */}
@@ -66,7 +71,7 @@ export default function Landing() {
             calling the real person on the number you saved, then whispers what it found where only your parent can hear it.
           </motion.p>
           <motion.div className="row wrap" style={{ gap: 12 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.45 }}>
-            <Link to="/app/practice" className="btn btn-primary btn-lg">
+            <Link to="/try" className="btn btn-primary btn-lg">
               <PhoneCall size={18} /> Try a practice call
             </Link>
             <a href="#how" className="btn btn-lg btn-ghost">
@@ -285,10 +290,10 @@ export default function Landing() {
           ))}
         </motion.div>
         <div className="row wrap" style={{ gap: 12, marginTop: 28 }}>
-          <Link to="/app/practice" className="btn btn-primary">
-            <Sparkles size={16} /> Run a practice call
+          <Link to="/try" className="btn btn-primary">
+            <Sparkles size={16} /> Try one now, in your browser
           </Link>
-          <span className="hint">Practice calls need consent from the person being called. No phone? Use the in-browser simulator.</span>
+          <span className="hint">No sign-up. Families can also send consented practice calls to a real phone from the dashboard.</span>
         </div>
       </section>
 
@@ -346,8 +351,8 @@ export default function Landing() {
           <Link to="/app" className="btn btn-primary btn-lg">
             Set up Earshot <ArrowRight size={18} />
           </Link>
-          <Link to="/app/practice" className="btn btn-lg">
-            Try the simulator
+          <Link to="/try" className="btn btn-lg">
+            Try a practice call
           </Link>
         </motion.div>
       </section>

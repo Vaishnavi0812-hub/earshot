@@ -80,7 +80,7 @@ export const TACTICS: Tactic[] = [
   {
     id: "threat_arrest",
     label: "Threat of arrest",
-    explanation: "Government agencies don't threaten arrest over the phone or demand instant payment to stop it.",
+    explanation: "Talk of arrest, police or bail is a classic way to rush you. Real police, courts and agencies never take payment over the phone.",
     weight: 35,
     patterns: [/\b(arrest(ed)?|warrant|police (are|will)|lawsuit|legal action|jail|prison|deport(ed|ation)?|suspend(ed)? your (social|license))\b/i],
   },
@@ -239,6 +239,11 @@ const LEAD_INS: [RegExp, DisclosureKind][] = [
   [/\bmy pin( number)?( is| it'?s)\b/i, "pin"],
 ];
 
+/** Offers to hand something over ("I'll read you the code", "let me give you my card number"). */
+const OFFER = /\b(read|give|tell|send|text)( it)?( (it )?to)?( you)?( (the|my|that|this|your))? ((one[- ]time |verification )?code|pin|(card|account|credit card|debit card) number|social security( number)?|ssn|password)\b|\bhere'?s (the|my) (code|pin|card number|social security number)\b/i;
+const offerKind = (m: string): DisclosureKind =>
+  /social|ssn/i.test(m) ? "ssn" : /card|account/i.test(m) ? "card" : /pin|password/i.test(m) ? "pin" : "code";
+
 /**
  * Detects the protected person starting to read out sensitive numbers.
  * Fires on a lead-in phrase alone, so the guardian can speak *before* the digits are finished.
@@ -247,6 +252,8 @@ export function detectDisclosure(text: string): Disclosure | null {
   const normalized = normalizeSpokenDigits(text);
   const longestRun = Math.max(0, ...(normalized.match(/\d+/g) ?? []).map((d) => d.length));
   for (const [re, kind] of LEAD_INS) if (re.test(normalized)) return { kind, digitCount: longestRun };
+  const offer = OFFER.exec(normalized);
+  if (offer) return { kind: offerKind(offer[0]), digitCount: longestRun };
   if (longestRun >= 6) return { kind: "digits", digitCount: longestRun };
   return null;
 }

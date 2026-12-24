@@ -1,15 +1,15 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Building2, Check, Laptop, MonitorSmartphone, Phone, ShieldCheck, Users } from "lucide-react";
+import { ArrowLeft, Check, MonitorSmartphone, Phone, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { ErrorNote, Skeleton, useToast } from "../components/ui";
+import { ErrorNote, useToast } from "../components/ui";
 import { api, ApiError, type CallRecord, type Scenario } from "../lib/api";
 import { useResource } from "../lib/format";
 import { seedCall, useLiveFeed } from "../lib/live";
 import { LiveCallPanel } from "./LiveCall";
+import { ScenarioGrid } from "./ScenarioGrid";
 import { Simulator } from "./Simulator";
 
-const DIFF: Record<string, string> = { gentle: "Gentle", realistic: "Realistic", tough: "Tough" };
 
 export default function Practice() {
   const res = useResource(async () => {
@@ -59,26 +59,7 @@ export default function Practice() {
             <div className="step-label">
               <span className="mono">1</span> Pick a scenario
             </div>
-            <div className="scenario-grid">
-              {res.loading && !res.data
-                ? [0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} h={150} r={22} />)
-                : res.data?.scenarios.map((s) => (
-                    <button key={s.id} className={`scenario card ${scenario?.id === s.id ? "selected" : ""} ${s.isScam ? "" : "scenario-safe"}`} onClick={() => setScenario(s)}>
-                      <div className="spread">
-                        <span className="scenario-icon">{s.claimKind === "family" ? <Users size={17} /> : s.id === "tech-support" ? <Laptop size={17} /> : <Building2 size={17} />}</span>
-                        <span className={`pill ${s.isScam ? "" : "pill-sage"}`}>{s.isScam ? DIFF[s.difficulty] : "Not a scam"}</span>
-                      </div>
-                      <div className="scenario-title serif">{s.title}</div>
-                      <div className="scenario-sum dim">{s.summary}</div>
-                      <div className="scenario-persona mono muted">Caller · {s.persona}</div>
-                      {scenario?.id === s.id && (
-                        <motion.span className="scenario-check" layoutId="scenario-check">
-                          <Check size={14} />
-                        </motion.span>
-                      )}
-                    </button>
-                  ))}
-            </div>
+            <ScenarioGrid scenarios={res.loading && !res.data ? null : (res.data?.scenarios ?? [])} selected={scenario} onSelect={setScenario} />
           </section>
 
           <AnimatePresence>

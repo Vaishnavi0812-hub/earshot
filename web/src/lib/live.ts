@@ -25,7 +25,7 @@ export interface CallState {
 
 export type FeedStatus = "connecting" | "open" | "closed" | "unauthorized";
 
-const emptyCall = (): CallState => ({
+export const emptyCall = (): CallState => ({
   call: null,
   lines: [],
   partial: {},

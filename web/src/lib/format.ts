@@ -44,9 +44,12 @@ export const OUTCOME_COPY: Record<string, { label: string; tone: "sage" | "ember
   genuine: { label: "Genuine call", tone: "sage" },
   dropped: { label: "Caller removed", tone: "sage" },
   failed: { label: "Didn't connect", tone: "dusk" },
+  trusted: { label: "Saved contact", tone: "sage" },
+  blocked: { label: "Blocked", tone: "sage" },
+  unanswered: { label: "Not answered", tone: "dusk" },
 };
 
-export const MODE_COPY: Record<string, string> = { drill: "Practice call", live: "Protected call", sim: "Simulator" };
+export const MODE_COPY: Record<string, string> = { drill: "Practice call", live: "Protected call", sim: "Simulator", demo: "Try-it demo" };
 
 /** Minimal async-resource hook with reload and optimistic replace. */
 export function useResource<T>(load: () => Promise<T>, deps: unknown[] = []) {

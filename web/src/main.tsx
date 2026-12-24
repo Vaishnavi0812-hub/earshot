@@ -5,6 +5,7 @@ import { ToastProvider } from "./components/ui";
 import Landing from "./pages/Landing";
 import "./styles.css";
 
+const Try = lazy(() => import("./pages/Try"));
 const Shell = lazy(() => import("./app/Shell"));
 const Overview = lazy(() => import("./app/Overview"));
 const Practice = lazy(() => import("./app/Practice"));
@@ -20,6 +21,7 @@ createRoot(document.getElementById("root")!).render(
         <Suspense fallback={<div className="boot" />}>
           <Routes>
             <Route path="/" element={<Landing />} />
+            <Route path="/try" element={<Try />} />
             <Route path="/app" element={<Shell />}>
               <Route index element={<Overview />} />
               <Route path="practice" element={<Practice />} />

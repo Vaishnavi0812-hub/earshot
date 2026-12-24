@@ -26,7 +26,7 @@ import { findFamilyContact } from "../guardian/brain.js";
 import { lines } from "../guardian/lines.js";
 import { dropCaller, endConference, getLiveCall, holdCaller } from "../live/protection.js";
 import { logger } from "../log.js";
-import { getScenario, SCENARIOS, scenarioView } from "../scenarios.js";
+import { getScenario, SCENARIOS, scenarioView, STAND_IN_CONTACT } from "../scenarios.js";
 import { checkVerification, hangUp, placeCall, startVerification } from "../twilio/client.js";
 import { conversationRelayTwiml } from "../twilio/twiml.js";
 import { codeMatches, isAuthenticated, rateLimiter, requireAuth, SESSION_COOKIE } from "./auth.js";
@@ -73,6 +73,18 @@ export async function registerApi(app: FastifyInstance) {
   app.get("/api/health", async () => ({ ok: true }));
 
   app.get("/api/me", async (req) => ({ authenticated: isAuthenticated(req), authRequired: features.auth }));
+
+  // Public try-it page: what the demo offers. Never reveals anything about the real household.
+  app.get("/api/demo", async () => {
+    const household = getHousehold();
+    const practiceLine = features.calls && (config.INBOUND_MODE === "demo" || (config.INBOUND_MODE === "auto" && !household.protectedPhone));
+    return {
+      enabled: config.PUBLIC_DEMO,
+      llm: features.llm,
+      practiceNumber: practiceLine ? (config.TWILIO_PHONE_NUMBER ?? null) : null,
+      scenarios: config.PUBLIC_DEMO ? SCENARIOS.map((s) => scenarioView(s, { protectedName: "Margaret", familyContact: STAND_IN_CONTACT })) : [],
+    };
+  });
 
   app.post("/api/login", async (req, reply) => {
     if (!loginLimiter(req.ip)) return reply.code(429).send({ error: "Too many attempts. Try again in a few minutes." });

@@ -45,3 +45,14 @@ test("recognises guardian controls and safe words", () => {
   assert.ok(containsSafeWord("Grandma the word is Blue Pelican, I promise", "blue pelican"));
   assert.ok(!containsSafeWord("blue", "blue pelican"));
 });
+
+test("detects offers to hand over codes and numbers", () => {
+  assert.equal(detectDisclosure("Should I read you the code you just texted?")?.kind, "code");
+  assert.equal(detectDisclosure("let me give you my card number")?.kind, "card");
+  assert.equal(detectDisclosure("I can tell you my social security number")?.kind, "ssn");
+  assert.equal(detectDisclosure("okay, here's my pin")?.kind, "pin");
+  // Ordinary talk about codes or cards is not an offer.
+  assert.equal(detectDisclosure("I never give out my details on the phone"), null);
+  assert.equal(detectDisclosure("what code are you talking about?"), null);
+  assert.equal(detectDisclosure("I'll give you a call back"), null);
+});
