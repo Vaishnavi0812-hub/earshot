@@ -29,6 +29,7 @@ export function rateLimiter(limit: number, windowMs: number) {
   const hits = new Map<string, { count: number; reset: number }>();
   return (key: string): boolean => {
     const now = Date.now();
+    if (hits.size > 10_000) for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
     const h = hits.get(key);
     if (!h || h.reset < now) {
       hits.set(key, { count: 1, reset: now + windowMs });

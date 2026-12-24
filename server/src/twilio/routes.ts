@@ -2,13 +2,15 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import twilio from "twilio";
 import { bus } from "../bus.js";
 import { config, publicHttpUrl } from "../config.js";
-import { addEvent, getCall, updateCall, type CallStatus } from "../db.js";
+import { addEvent, createCall, getCall, getHousehold, updateCall, type CallStatus } from "../db.js";
+import { lines } from "../guardian/lines.js";
+import { getScenario, PRACTICE_MENU } from "../scenarios.js";
 import { handleVerificationSms, updateVerificationProgress } from "../guardian/verification.js";
 import { onConferenceEvent, onParticipantStatus, routeInboundCall } from "../live/protection.js";
 import { logger } from "../log.js";
 import { closeRelaySession } from "../relay/server.js";
 import { hangUp } from "./client.js";
-import { emptyTwiml, holdMusicTwiml } from "./twiml.js";
+import { conversationRelayTwiml, emptyTwiml, holdMusicTwiml } from "./twiml.js";
 
 const log = logger("webhooks");
 
@@ -40,6 +42,30 @@ export async function registerTwilioRoutes(app: FastifyInstance) {
     scope.post("/twilio/voice/inbound", async (req, reply) => xml(reply, await routeInboundCall(req.body as Params)));
 
     scope.post("/twilio/voice/hold-music", async (_req, reply) => xml(reply, holdMusicTwiml()));
+
+    // Keypad choice on the phone practice line: run the drill on this very call.
+    scope.post("/twilio/voice/practice-choice", async (req, reply) => {
+      const p = req.body as Params;
+      const q = req.query as Record<string, string | undefined>;
+      const digit = p.Digits || q.default || "1";
+      const scenario = getScenario(PRACTICE_MENU[digit] ?? PRACTICE_MENU["1"]!)!;
+      const household = getHousehold();
+      const call = createCall({ mode: "drill", scenarioId: scenario.id, fromNumber: p.To ?? null, toNumber: p.From ?? null, twilioSid: p.CallSid ?? null, status: "in-progress" });
+      addEvent(call.id, "practice-line", { digit });
+      bus.publish({ type: "call.started", callId: call.id, call });
+      return xml(
+        reply,
+        conversationRelayTwiml({
+          role: "drill",
+          params: { callId: call.id, scenarioId: scenario.id, practiceLine: "1" },
+          welcomeGreeting: lines.drillIntro(household.protectedName),
+          greetingVoice: "guardian",
+          partialPrompts: true,
+          dtmf: true,
+          hints: "guardian,earshot,gift card,social security",
+        }),
+      );
+    });
 
     // <Connect action>: the Conversation Relay session ended. Returning empty TwiML hangs up.
     scope.post("/twilio/voice/relay-ended", async (req, reply) => {

@@ -1,11 +1,13 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { WebSocket } from "ws";
 import { z } from "zod";
-import { bus } from "../bus.js";
-import { createCall, getContact, getHousehold, getVerification } from "../db.js";
+import { bus, type LiveEvent } from "../bus.js";
+import { config } from "../config.js";
+import { createCall, getContact, getHousehold, getVerification, type Contact, type Household } from "../db.js";
 import { resolveVerification } from "../guardian/verification.js";
 import { logger } from "../log.js";
 import { SimulatorTransport } from "../relay/server.js";
-import { getScenario } from "../scenarios.js";
+import { getScenario, STAND_IN_CONTACT } from "../scenarios.js";
 import { DrillSession } from "../sessions/drill.js";
 import { isAuthenticated, rateLimiter } from "./auth.js";
 
@@ -21,9 +23,28 @@ const SimMessage = z.discriminatedUnion("type", [
 ]);
 
 const simLimiter = rateLimiter(30, 10 * 60_000);
+const demoIpLimiter = rateLimiter(6, 60 * 60_000);
+const demoGlobalLimiter = rateLimiter(config.PUBLIC_DEMO_PER_HOUR, 60 * 60_000);
+/** Most messages one simulator session may send, so a socket can't be used as a model proxy. */
+const MAX_MESSAGES = 120;
+const DEMO_MAX_SECONDS = 240;
+
+/** Calls from the public demo. Their events never reach the family's live feed. */
+const demoCalls = new Set<string>();
+
+/** Stand-ins for the public demo, which must never see or reach the real household. */
+const DEMO_HOUSEHOLD: Household = {
+  protectedName: "Margaret",
+  protectedPhone: null,
+  safeWord: null,
+  bankName: null,
+  bankPhone: null,
+  announceProtection: true,
+};
+const DEMO_CONTACT: Contact = STAND_IN_CONTACT;
 
 export async function registerSockets(app: FastifyInstance) {
-  /** Dashboard live feed of every call event (already redacted). */
+  /** Dashboard live feed of every household call event (already redacted). */
   app.get("/ws/live", { websocket: true }, (socket, req) => {
     if (!isAuthenticated(req)) {
       socket.close(4401, "unauthorized");
@@ -31,6 +52,7 @@ export async function registerSockets(app: FastifyInstance) {
     }
     socket.send(JSON.stringify({ type: "hello", at: Date.now() }));
     const unsubscribe = bus.subscribe((event) => {
+      if ("callId" in event && event.callId && demoCalls.has(event.callId)) return;
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(event));
     });
     const ping = setInterval(() => socket.readyState === socket.OPEN && socket.ping(), 25_000);
@@ -41,72 +63,115 @@ export async function registerSockets(app: FastifyInstance) {
   });
 
   /**
-   * Text simulator: runs the exact same drill session as a phone call, with the browser
-   * standing in for Twilio Conversation Relay. No phone call is placed.
+   * Simulator for the family: runs the exact drill session a phone call runs, with the
+   * browser standing in for Twilio Conversation Relay. No practice call is placed.
    */
   app.get("/ws/sim", { websocket: true }, (socket, req) => {
     if (!isAuthenticated(req)) {
       socket.close(4401, "unauthorized");
       return;
     }
-    let session: DrillSession | null = null;
-    let callId: string | null = null;
-    let transport: SimulatorTransport | null = null;
+    runSimulator(socket, req, { demo: false });
+  });
 
-    socket.on("message", (data) => {
-      const parsed = SimMessage.safeParse(safeJson(data.toString()));
-      if (!parsed.success) return;
-      const msg = parsed.data;
-      if (msg.type === "start") {
-        if (session) return;
-        if (!simLimiter(req.ip)) {
-          socket.send(JSON.stringify({ type: "error", error: "Too many simulations. Try again in a few minutes." }));
-          return;
-        }
-        const scenario = getScenario(msg.scenarioId);
-        if (!scenario) {
-          socket.send(JSON.stringify({ type: "error", error: "Unknown scenario" }));
-          return;
-        }
-        const call = createCall({ mode: "sim", scenarioId: scenario.id, status: "in-progress" });
-        transport = new SimulatorTransport(socket);
-        session = new DrillSession({
-          callId: call.id,
-          scenario,
-          household: getHousehold(),
-          verifyContact: msg.verifyContactId ? getContact(msg.verifyContactId) : null,
-          transport,
-          phone: null,
-          greetingSpoken: false,
-          simulateVerification: true,
-        });
-        callId = call.id;
-        socket.send(JSON.stringify({ type: "started", callId: call.id }));
-        bus.publish({ type: "call.started", callId: call.id, call });
-        session.start();
+  /** Public try-it simulator: no sign-in, a fictional household, simulated checks only. */
+  app.get("/ws/demo", { websocket: true }, (socket, req) => {
+    if (!config.PUBLIC_DEMO) {
+      socket.close(4403, "demo disabled");
+      return;
+    }
+    runSimulator(socket, req, { demo: true });
+  });
+}
+
+function runSimulator(socket: WebSocket, req: FastifyRequest, opts: { demo: boolean }) {
+  let session: DrillSession | null = null;
+  let transport: SimulatorTransport | null = null;
+  let callId: string | null = null;
+  let unsubscribe: (() => void) | null = null;
+  let messages = 0;
+  const send = (m: unknown) => {
+    if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(m));
+  };
+
+  socket.on("message", (data) => {
+    const parsed = SimMessage.safeParse(safeJson(data.toString()));
+    if (!parsed.success) return;
+    const msg = parsed.data;
+    if (++messages > MAX_MESSAGES) {
+      if (messages === MAX_MESSAGES + 1) send({ type: "error", error: "This session has reached its limit. Start a new one." });
+      session?.close();
+      transport?.close();
+      return;
+    }
+
+    if (msg.type === "start") {
+      if (session) return;
+      const allowed = opts.demo ? demoIpLimiter(req.ip) && demoGlobalLimiter("all") : simLimiter(req.ip);
+      if (!allowed) {
+        send({ type: "error", error: opts.demo ? "The public demo is busy right now. Please try again a little later." : "Too many simulations. Try again in a few minutes." });
         return;
       }
-      if (!session) return;
-      if (msg.type === "say") session.handle({ type: "prompt", voicePrompt: msg.text, last: msg.final, lang: "en-US" });
-      else if (msg.type === "dtmf") session.handle({ type: "dtmf", digit: msg.digit });
-      else if (msg.type === "interrupt") session.handle({ type: "interrupt", utteranceUntilInterrupt: msg.heard, durationUntilInterruptMs: 0 });
-      else if (msg.type === "verify") {
-        // Only simulator checks that belong to this session can be answered here.
-        const v = getVerification(msg.verificationId);
-        if (v && v.callId === callId && v.channels.includes("simulator")) {
-          const contact = v.contactName?.split(" ")[0] ?? "the contact";
-          resolveVerification(v.id, msg.answer, msg.answer === "confirmed" ? `${contact} confirmed it's them (answered in the simulator)` : `${contact} said it isn't them (answered in the simulator)`);
-        }
-      } else if (msg.type === "hangup") {
-        session.close();
-        transport?.close();
+      const scenario = getScenario(msg.scenarioId);
+      if (!scenario) {
+        send({ type: "error", error: "Unknown scenario" });
+        return;
       }
-    });
+      const household = opts.demo ? DEMO_HOUSEHOLD : getHousehold();
+      const verifyContact = opts.demo ? (scenario.claim.kind === "family" ? DEMO_CONTACT : null) : msg.verifyContactId ? getContact(msg.verifyContactId) : null;
+      const call = createCall({ mode: opts.demo ? "demo" : "sim", scenarioId: scenario.id, status: "in-progress" });
+      callId = call.id;
+      if (opts.demo) demoCalls.add(call.id);
 
-    socket.on("close", () => {
-      session?.close();
-      log.debug("simulator closed");
-    });
+      // Stream this call's own events to the browser, so the simulator needs no other feed.
+      unsubscribe = bus.subscribe((event: LiveEvent) => {
+        if ("callId" in event && event.callId === call.id) send({ type: "event", event });
+      });
+
+      transport = new SimulatorTransport(socket);
+      session = new DrillSession({
+        callId: call.id,
+        scenario,
+        household,
+        verifyContact,
+        transport,
+        phone: null,
+        greetingSpoken: false,
+        verificationMode: opts.demo ? "dashboard" : "dashboard-if-offline",
+        maxSeconds: opts.demo ? DEMO_MAX_SECONDS : undefined,
+      });
+      send({ type: "started", callId: call.id, protectedName: household.protectedName, contactName: verifyContact?.name ?? null });
+      bus.publish({ type: "call.started", callId: call.id, call });
+      session.start();
+      return;
+    }
+
+    if (!session) return;
+    if (msg.type === "say") session.handle({ type: "prompt", voicePrompt: msg.text, last: msg.final, lang: "en-US" });
+    else if (msg.type === "dtmf") session.handle({ type: "dtmf", digit: msg.digit });
+    else if (msg.type === "interrupt") session.handle({ type: "interrupt", utteranceUntilInterrupt: msg.heard, durationUntilInterruptMs: 0 });
+    else if (msg.type === "verify") {
+      // Only simulated checks that belong to this session can be answered here.
+      const v = getVerification(msg.verificationId);
+      if (v && v.callId === callId && v.channels.includes("simulator")) {
+        const contact = v.contactName?.split(" ")[0] ?? "the contact";
+        resolveVerification(
+          v.id,
+          msg.answer,
+          msg.answer === "confirmed" ? `${contact} confirmed it's them (answered in the simulator)` : `${contact} said it isn't them (answered in the simulator)`,
+        );
+      }
+    } else if (msg.type === "hangup") {
+      // The socket stays open so the debrief, written after hang-up, still arrives.
+      session.close();
+      transport?.close();
+    }
+  });
+
+  socket.on("close", () => {
+    session?.close();
+    unsubscribe?.();
+    log.debug(`${opts.demo ? "demo" : "simulator"} socket closed`);
   });
 }
 

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { config } from "./config.js";
 
-export type CallMode = "drill" | "live" | "sim";
+export type CallMode = "drill" | "live" | "sim" | "demo";
 export type CallStatus = "queued" | "ringing" | "in-progress" | "completed" | "failed" | "no-answer" | "busy" | "canceled";
 
 export interface CallRecord {
@@ -231,7 +231,17 @@ export function findCallByTwilioSid(sid: string): CallRecord | null {
 }
 
 export function listCalls(limit = 50): CallRecord[] {
-  return (database().prepare("SELECT * FROM calls ORDER BY started_at DESC LIMIT ?").all(limit) as Row[]).map(toCall);
+  return (database().prepare("SELECT * FROM calls WHERE mode != 'demo' ORDER BY started_at DESC LIMIT ?").all(limit) as Row[]).map(toCall);
+}
+
+/** Public demo calls are throwaway: delete them, with their events and checks, once they're old. */
+export function pruneDemoCalls(olderThanMs: number): number {
+  const cutoff = Date.now() - olderThanMs;
+  const db = database();
+  const where = "SELECT id FROM calls WHERE mode = 'demo' AND started_at < ?";
+  db.prepare(`DELETE FROM events WHERE call_id IN (${where})`).run(cutoff);
+  db.prepare(`DELETE FROM verifications WHERE call_id IN (${where})`).run(cutoff);
+  return Number(db.prepare("DELETE FROM calls WHERE mode = 'demo' AND started_at < ?").run(cutoff).changes);
 }
 
 export function updateCall(id: string, patch: Partial<Omit<CallRecord, "id">>): CallRecord | null {

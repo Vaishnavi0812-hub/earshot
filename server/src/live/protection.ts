@@ -3,7 +3,7 @@ import { config, guardianNumber } from "../config.js";
 import { addEvent, createCall, findContactByPhone, getCall, getHousehold, isBlocked, listContacts, updateCall, type CallerSignals } from "../db.js";
 import { logger } from "../log.js";
 import { addConferenceParticipant, lookupLine, removeParticipant, sendSms, setParticipantHold, twilioClient } from "../twilio/client.js";
-import { conversationRelayTwiml, directDialTwiml, holdCallerInConferenceTwiml, rejectTwiml, sayTwiml } from "../twilio/twiml.js";
+import { conversationRelayTwiml, directDialTwiml, holdCallerInConferenceTwiml, practiceMenuTwiml, rejectTwiml, sayTwiml } from "../twilio/twiml.js";
 
 const log = logger("live");
 
@@ -99,6 +99,11 @@ export async function routeInboundCall(params: Record<string, string>): Promise<
   }
 
   const household = getHousehold();
+  // The practice line: for judges and demos, for the protected person dialling in to practise,
+  // and for anyone before the line has been set up to protect someone.
+  const practice =
+    config.INBOUND_MODE === "demo" || (config.INBOUND_MODE === "auto" && (!household.protectedPhone || from === household.protectedPhone));
+  if (practice) return practiceMenuTwiml(from === household.protectedPhone ? household.protectedName : null);
   if (!household.protectedPhone) return sayTwiml("This Earshot line has not been set up yet. Goodbye.");
 
   if (isBlocked(from)) {

@@ -112,7 +112,7 @@ export class LiveGuardianSession {
         system: `You are Earshot, a calm, kind guardian speaking privately to ${name}. The caller is on hold and cannot hear you. Assessment so far: ${this.brain.summaryForConsult()} Risk ${this.brain.risk} out of 100.
 Speak in one to three short, plain sentences. Recommend safe actions: hang up, call family back on a number they already know, never share numbers or codes, never pay with gift cards, crypto or wires. Tell them they can say "hang up" to remove the caller or "put them back" to continue.`,
         messages: this.consultHistory,
-        maxTokens: 200,
+        maxTokens: 800,
         onText: (f) => stream.push(f),
       });
       const { spoken } = stream.end();

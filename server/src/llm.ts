@@ -9,6 +9,8 @@ const log = logger("llm");
 let client: Anthropic | null = null;
 function getClient(): Anthropic {
   // The SDK resolves credentials from ANTHROPIC_API_KEY or a local CLI login profile.
+  // Token limits include any reasoning the model does, so spoken replies get generous caps
+  // and are kept short by their prompts instead.
   client ??= new Anthropic({ maxRetries: 1, timeout: 20_000 });
   return client;
 }
@@ -56,7 +58,7 @@ export async function streamSpeech(req: SpeechRequest): Promise<{ text: string; 
     const stream = getClient().messages.stream(
       {
         model: config.LLM_MODEL!,
-        max_tokens: req.maxTokens ?? 400,
+        max_tokens: req.maxTokens ?? 1024,
         system: [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }],
         messages: req.messages,
         output_config: { effort: config.LLM_EFFORT },
@@ -102,7 +104,7 @@ export async function structured<S extends z.ZodType>(opts: {
     const response = await getClient().messages.parse(
       {
         model: opts.model ?? config.LLM_MODEL_FAST ?? config.LLM_MODEL!,
-        max_tokens: opts.maxTokens ?? 2000,
+        max_tokens: opts.maxTokens ?? 4000,
         system: [{ type: "text", text: opts.system, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: opts.prompt }],
         output_config: { effort: "low", format: zodOutputFormat(opts.schema) },

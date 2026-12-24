@@ -60,5 +60,5 @@ export async function analyzeConversation(input: {
     "Transcript (oldest first):",
     ...lines,
   ].join("\n");
-  return structured({ system: SYSTEM, prompt, schema: AnalysisSchema, maxTokens: 1500, signal: input.signal });
+  return structured({ system: SYSTEM, prompt, schema: AnalysisSchema, maxTokens: 4000, signal: input.signal });
 }

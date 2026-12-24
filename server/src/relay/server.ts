@@ -4,7 +4,7 @@ import twilio from "twilio";
 import { config, publicWsUrl } from "../config.js";
 import { getCall, getContact, getHousehold } from "../db.js";
 import { logger } from "../log.js";
-import { getScenario } from "../scenarios.js";
+import { getScenario, STAND_IN_CONTACT } from "../scenarios.js";
 import { DrillSession } from "../sessions/drill.js";
 import { LiveGuardianSession } from "../sessions/live-guardian.js";
 import { VerifierSession } from "../sessions/verifier.js";
@@ -98,14 +98,17 @@ function createSession(setup: SetupMessage, transport: RelayTransport): Session 
       const call = p.callId ? getCall(p.callId) : null;
       const scenario = getScenario(p.scenarioId ?? "");
       if (!call || !scenario) return null;
+      // The phone practice line never involves real contacts: a stand-in answers checks.
+      const practiceLine = p.practiceLine === "1";
       const s = new DrillSession({
         callId: call.id,
         scenario,
         household: getHousehold(),
-        verifyContact: p.verifyContactId ? getContact(p.verifyContactId) : null,
+        verifyContact: practiceLine ? (scenario.claim.kind === "family" ? STAND_IN_CONTACT : null) : p.verifyContactId ? getContact(p.verifyContactId) : null,
         transport,
         phone: call.toNumber,
         greetingSpoken: true,
+        verificationMode: practiceLine ? "practice" : "real",
       });
       s.start();
       return s;

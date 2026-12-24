@@ -21,7 +21,7 @@ const schema = z.object({
 
   /** Dashboard access code. When unset the dashboard runs in open development mode. */
   ACCESS_CODE: optional,
-  SESSION_SECRET: z.string().default("dev-only-session-secret-change-me-please"),
+  SESSION_SECRET: z.string().default("dev-only-session-secret-change-me-please"), // see securityProblems()
 
   TWILIO_ACCOUNT_SID: optional,
   TWILIO_AUTH_TOKEN: optional,
@@ -55,6 +55,17 @@ const schema = z.object({
   PERSONA_LANGUAGE: z.string().default("en-US"),
 
   MAX_DRILL_SECONDS: z.coerce.number().int().positive().default(300),
+  /** Public try-it page (/try): an unauthenticated, rate-limited browser simulator with simulated checks only. */
+  PUBLIC_DEMO: bool(true),
+  /** Maximum public demo sessions per hour, across all visitors. */
+  PUBLIC_DEMO_PER_HOUR: z.coerce.number().int().positive().default(60),
+  /**
+   * What a call to the Earshot number does.
+   * protect: every caller is screened and the protected person is rung.
+   * demo: every caller gets the practice-call menu (for judges and public demos).
+   * auto: protect, except that the protected person (or anyone, before a protected phone is set) gets the menu.
+   */
+  INBOUND_MODE: z.enum(["auto", "protect", "demo"]).default("auto"),
   VERIFICATION_TIMEOUT_SECONDS: z.coerce.number().int().positive().default(60),
   DATABASE_PATH: z.string().default("./data/earshot.db"),
   WEB_DIST_DIR: z.string().default("../web/dist"),
@@ -99,4 +110,21 @@ export const guardianNumber = (): string | undefined => config.TWILIO_GUARDIAN_N
 export function isAllowedDestination(e164: string): boolean {
   const prefixes = config.ALLOWED_COUNTRY_PREFIXES.split(",").map((p) => p.trim()).filter(Boolean);
   return prefixes.some((p) => e164.startsWith(p));
+}
+
+const DEV_SECRET = "dev-only-session-secret-change-me-please";
+
+/**
+ * Settings that would make an internet-facing server unsafe. A server reachable by Twilio can
+ * place calls and send texts, so it must not run open or with forgeable sessions.
+ */
+export function securityProblems(c: Config = config): string[] {
+  const problems: string[] = [];
+  const exposed = Boolean(c.PUBLIC_BASE_URL) || c.NODE_ENV === "production";
+  if (!exposed) return problems;
+  if (!c.ACCESS_CODE) problems.push("ACCESS_CODE must be set: anyone who reaches this server could otherwise open the dashboard and place calls.");
+  else if (c.ACCESS_CODE.length < 8) problems.push("ACCESS_CODE must be at least 8 characters.");
+  if (c.SESSION_SECRET === DEV_SECRET || c.SESSION_SECRET.length < 32) problems.push("SESSION_SECRET must be set to a random value of at least 32 characters.");
+  if (c.TWILIO_SKIP_SIGNATURE && c.NODE_ENV === "production") problems.push("TWILIO_SKIP_SIGNATURE must not be enabled in production.");
+  return problems;
 }

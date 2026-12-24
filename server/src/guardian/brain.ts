@@ -31,8 +31,14 @@ export interface BrainOptions {
   verifyContact?: Contact | null;
   /** Claim to assume when no model is available to extract one (drills only). */
   fallbackClaim?: Claim | null;
-  /** Browser simulator without telephony: the dashboard user answers the check in place of the contact. */
-  simulateVerification?: boolean;
+  /**
+   * How family claims are checked.
+   * real: call and text the saved contact (the default).
+   * dashboard: no call; the dashboard user answers for the contact (public demo).
+   * dashboard-if-offline: real when telephony is configured, otherwise dashboard (family simulator).
+   * practice: no call; a clearly announced stand-in answers (phone demo line).
+   */
+  verificationMode?: "real" | "dashboard" | "dashboard-if-offline" | "practice";
 }
 
 const WHISPER_COOLDOWN_MS = 6000;
@@ -251,14 +257,21 @@ export class GuardianBrain {
       this.whisper(lines.noContactForFamily(name, claim.who), "normal", "verify-no-contact", true);
       return;
     }
-    const simulate = !features.calls && Boolean(this.opts.simulateVerification);
+    const mode = this.opts.verificationMode ?? "real";
+    const simulate =
+      mode === "practice" ? "practice" : mode === "dashboard" || (mode === "dashboard-if-offline" && !features.calls) ? "dashboard" : undefined;
     if (!features.calls && !simulate) {
       bus.publish({ type: "notice", callId: this.opts.callId, level: "warn", text: "Telephony isn't configured, so live verification is unavailable.", at: Date.now() });
       this.whisper(lines.noContactForFamily(name, claim.who), "normal", "verify-no-contact", true);
       return;
     }
     this.verificationContactName = contact.name;
-    this.whisper(lines.verifyingFamily(name, claim.who, firstName(contact.name)), "normal", "verify-started", true);
+    this.whisper(
+      simulate === "practice" ? lines.verifyingFamilyPractice(name, claim.who, firstName(contact.name)) : lines.verifyingFamily(name, claim.who, firstName(contact.name)),
+      "normal",
+      "verify-started",
+      true,
+    );
     void verifyFamilyClaim({
       callId: this.opts.callId,
       contact,
@@ -269,14 +282,14 @@ export class GuardianBrain {
     }).catch((err) => log.error("verification failed to start", err));
   }
 
-  private onVerificationResult(_v: Verification, outcome: VerificationOutcome, contact: Contact) {
+  private onVerificationResult(v: Verification, outcome: VerificationOutcome, contact: Contact) {
     if (this.disposed) return;
     this.verificationOutcome = outcome;
     const name = this.opts.household.protectedName;
     const first = firstName(contact.name);
     if (outcome === "denied") {
       this.bumpRisk(97, "rules");
-      this.whisper(lines.familyDenied(name, first), "critical", "verify-denied", true);
+      this.whisper(v.channels.includes("practice") ? lines.familyDeniedPractice(name, first) : lines.familyDenied(name, first), "critical", "verify-denied", true);
       if (this.opts.onAction) this.opts.onAction("timeout");
     } else if (outcome === "confirmed") {
       this.risk = Math.min(this.risk, 10);

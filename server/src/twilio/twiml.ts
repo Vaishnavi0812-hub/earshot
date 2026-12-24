@@ -86,6 +86,22 @@ export function rejectTwiml(): string {
   return response.toString();
 }
 
+/** The phone practice line: a short menu of practice scam calls. */
+export function practiceMenuTwiml(protectedName: string | null): string {
+  const response = new VoiceResponse();
+  const gather = response.gather({ numDigits: 1, timeout: 8, action: publicHttpUrl("/twilio/voice/practice-choice"), method: "POST" });
+  const voice = { voice: "Polly.Amy-Neural" as never };
+  gather.say(
+    voice,
+    `Hello${protectedName ? ` ${protectedName}` : ""}, this is Earshot, a call guardian that helps people spot phone scams. Let's practise. ` +
+      "I'll connect you to a pretend scammer, and I'll coach you privately along the way. " +
+      "Press 1 for a grandchild in trouble. Press 2 for the tax office. Press 3 for your bank's fraud team. Press 4 for a computer support call. Or press 5 for a genuine call from family.",
+  );
+  response.say(voice, "Let's start with the first one.");
+  response.redirect({ method: "POST" }, publicHttpUrl("/twilio/voice/practice-choice?default=1"));
+  return response.toString();
+}
+
 export function sayTwiml(text: string): string {
   const response = new VoiceResponse();
   response.say(text);

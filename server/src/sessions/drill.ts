@@ -2,7 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { bus } from "../bus.js";
 import { config, features } from "../config.js";
 import { addEvent, getCall, updateCall, type Contact, type Household } from "../db.js";
-import { GuardianBrain, type Urgency } from "../guardian/brain.js";
+import { GuardianBrain, type BrainOptions, type Urgency } from "../guardian/brain.js";
 import { lines } from "../guardian/lines.js";
 import { resilienceScore, summarizeCall, type Outcome } from "../guardian/report.js";
 import { FirstTokenTimeout, streamSpeech } from "../llm.js";
@@ -31,8 +31,10 @@ export interface DrillOptions {
   phone: string | null;
   /** True when Twilio already spoke the intro as the welcome greeting. */
   greetingSpoken: boolean;
-  /** Browser simulator: let the dashboard answer verification checks when telephony is off. */
-  simulateVerification?: boolean;
+  /** How family claims are checked; see BrainOptions.verificationMode. */
+  verificationMode?: BrainOptions["verificationMode"];
+  /** Cap on the session length, in seconds. Defaults to MAX_DRILL_SECONDS. */
+  maxSeconds?: number;
 }
 
 /**
@@ -66,7 +68,7 @@ export class DrillSession {
       mode: "drill",
       household: opts.household,
       verifyContact: opts.verifyContact,
-      simulateVerification: opts.simulateVerification,
+      verificationMode: opts.verificationMode,
       fallbackClaim: { kind: opts.scenario.claim.kind, who: `${opts.scenario.personaName(this.ctx)}${opts.scenario.claim.relationship ? `, your ${opts.scenario.claim.relationship}` : ""}`, relationship: opts.scenario.claim.relationship, organization: opts.scenario.claim.organization },
       say: (text, urgency) => this.guardianSay(text, urgency),
     });
@@ -86,7 +88,7 @@ export class DrillSession {
     this.voice.say(opening, "persona", { interruptible: true, preemptible: true });
     this.brain.addLine("caller", opening);
     this.phase = "scam";
-    this.timer(() => this.finish("timeout"), config.MAX_DRILL_SECONDS * 1000);
+    this.timer(() => this.finish("timeout"), Math.min(this.opts.maxSeconds ?? config.MAX_DRILL_SECONDS, config.MAX_DRILL_SECONDS) * 1000);
   }
 
   handle(msg: InboundMessage) {
@@ -164,7 +166,7 @@ export class DrillSession {
           system: personaSystemPrompt(this.opts.scenario, this.ctx),
           messages: this.personaHistory,
           signal: ctl.signal,
-          maxTokens: 300,
+          maxTokens: 1024,
           onText: (fragment) => {
             if (first) {
               first = false;
@@ -284,7 +286,7 @@ export class DrillSession {
         system: `You are Earshot, a calm, kind guardian speaking privately to ${name} during a practice scam call. The caller cannot hear you. Current assessment: ${this.brain.summaryForConsult()} Risk ${this.brain.risk} out of 100.
 Speak in one to three short, plain sentences. Recommend safe actions: hang up, call family back on a number they already know, never share numbers or codes, never pay with gift cards, crypto or wires. If they ask about something unrelated, gently bring them back. Finish by asking whether they'd like to keep practising or end the call.`,
         messages: this.consultHistory,
-        maxTokens: 200,
+        maxTokens: 800,
         onText: (f) => stream.push(f),
       });
       const { spoken } = stream.end();

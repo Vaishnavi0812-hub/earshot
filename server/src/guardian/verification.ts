@@ -20,6 +20,7 @@ interface Pending {
 }
 
 const pending = new Map<string, Pending>();
+const PRACTICE_ANSWER_MS = 6000;
 
 const firstName = (name: string) => name.split(" ")[0] ?? name;
 
@@ -41,8 +42,11 @@ export async function verifyFamilyClaim(opts: {
   contact: Contact;
   claimText: string;
   protectedName: string;
-  /** Simulator only: place no call or text; the dashboard user answers for the contact. */
-  simulate?: boolean;
+  /**
+   * dashboard: place no call or text; the dashboard user answers for the contact.
+   * practice: place no call or text; a stand-in answers "not me" after a short pause (phone demo line).
+   */
+  simulate?: "dashboard" | "practice";
   onResult: (v: Verification, outcome: VerificationOutcome) => void;
 }): Promise<Verification> {
   const channels: string[] = [];
@@ -59,16 +63,28 @@ export async function verifyFamilyClaim(opts: {
   addEvent(opts.callId, "verification.started", { verificationId: v.id, contact: opts.contact.name, claim: opts.claimText });
 
   const timer = setTimeout(() => resolveVerification(v.id, "unreachable", "No answer by voice or text in time"), config.VERIFICATION_TIMEOUT_SECONDS * 1000);
+  timer.unref();
   const entry: Pending = { verificationId: v.id, callId: opts.callId, contact: opts.contact, protectedName: opts.protectedName, callSid: null, timer, onResult: opts.onResult };
   pending.set(v.id, entry);
 
-  if (opts.simulate) {
+  if (opts.simulate === "dashboard") {
     v = updateVerification(v.id, {
       status: "ringing",
       channels: ["simulator"],
       detail: `Simulator: no call or text was sent. Answer for ${firstName(opts.contact.name)} from the dashboard.`,
     })!;
     publish(v);
+    return v;
+  }
+  if (opts.simulate === "practice") {
+    v = updateVerification(v.id, {
+      status: "ringing",
+      channels: ["practice"],
+      detail: "Practice line: a stand-in answers for the contact. No real person was called.",
+    })!;
+    publish(v);
+    const id = v.id;
+    setTimeout(() => resolveVerification(id, "denied", "Practice stand-in: not them"), PRACTICE_ANSWER_MS).unref();
     return v;
   }
 

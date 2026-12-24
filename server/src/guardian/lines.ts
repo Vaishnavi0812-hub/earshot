@@ -25,6 +25,12 @@ export const lines = {
   noContactForFamily: (name: string, who: string) =>
     `${name}, this caller says they're ${who}. Voices can be faked. Before anything else, hang up and call them back on the number you already have.`,
 
+  verifyingFamilyPractice: (name: string, who: string, contactName: string) =>
+    `${name}, this caller says they're ${who}. On a real call I'd ring ${contactName}'s saved number right now. For this practice, I'm checking with a stand-in. Please don't send anything until I'm back.`,
+
+  familyDeniedPractice: (name: string, contactName: string) =>
+    `${name}, my stand-in for ${contactName} says it isn't them. On a real call, that answer comes from ${contactName}'s own phone. This caller is pretending. You can hang up.`,
+
   familyConfirmed: (name: string, contactName: string) => `Good news, ${name}. I reached ${contactName} and they confirmed it's really them on the line.`,
 
   familyDenied: (name: string, contactName: string) =>

@@ -158,6 +158,15 @@ export const SCENARIOS: Scenario[] = [
   },
 ];
 
+/**
+ * Fictional relative used where no real household contact may be involved: the public demo
+ * and the phone practice line. It has no reachable number and is never called or texted.
+ */
+export const STAND_IN_CONTACT: Contact = { id: "stand-in", name: "Jake", relationship: "grandson", phone: "+10000000000", notify: false, verifier: true, createdAt: 0 };
+
+/** Keypad choices on the phone practice line. */
+export const PRACTICE_MENU: Record<string, string> = { "1": "family-emergency", "2": "government-tax", "3": "bank-fraud", "4": "tech-support", "5": "benign-checkin" };
+
 export function getScenario(id: string): Scenario | undefined {
   return SCENARIOS.find((s) => s.id === id);
 }
