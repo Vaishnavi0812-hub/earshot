@@ -1,7 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { bus } from "../bus.js";
-import { createCall, getContact, getHousehold } from "../db.js";
+import { createCall, getContact, getHousehold, getVerification } from "../db.js";
+import { resolveVerification } from "../guardian/verification.js";
 import { logger } from "../log.js";
 import { SimulatorTransport } from "../relay/server.js";
 import { getScenario } from "../scenarios.js";
@@ -16,6 +17,7 @@ const SimMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("dtmf"), digit: z.string().regex(/^[0-9*#]$/) }),
   z.object({ type: z.literal("interrupt"), heard: z.string().max(1000) }),
   z.object({ type: z.literal("hangup") }),
+  z.object({ type: z.literal("verify"), verificationId: z.string(), answer: z.enum(["confirmed", "denied"]) }),
 ]);
 
 const simLimiter = rateLimiter(30, 10 * 60_000);
@@ -48,6 +50,7 @@ export async function registerSockets(app: FastifyInstance) {
       return;
     }
     let session: DrillSession | null = null;
+    let callId: string | null = null;
     let transport: SimulatorTransport | null = null;
 
     socket.on("message", (data) => {
@@ -75,7 +78,9 @@ export async function registerSockets(app: FastifyInstance) {
           transport,
           phone: null,
           greetingSpoken: false,
+          simulateVerification: true,
         });
+        callId = call.id;
         socket.send(JSON.stringify({ type: "started", callId: call.id }));
         bus.publish({ type: "call.started", callId: call.id, call });
         session.start();
@@ -85,7 +90,14 @@ export async function registerSockets(app: FastifyInstance) {
       if (msg.type === "say") session.handle({ type: "prompt", voicePrompt: msg.text, last: msg.final, lang: "en-US" });
       else if (msg.type === "dtmf") session.handle({ type: "dtmf", digit: msg.digit });
       else if (msg.type === "interrupt") session.handle({ type: "interrupt", utteranceUntilInterrupt: msg.heard, durationUntilInterruptMs: 0 });
-      else if (msg.type === "hangup") {
+      else if (msg.type === "verify") {
+        // Only simulator checks that belong to this session can be answered here.
+        const v = getVerification(msg.verificationId);
+        if (v && v.callId === callId && v.channels.includes("simulator")) {
+          const contact = v.contactName?.split(" ")[0] ?? "the contact";
+          resolveVerification(v.id, msg.answer, msg.answer === "confirmed" ? `${contact} confirmed it's them (answered in the simulator)` : `${contact} said it isn't them (answered in the simulator)`);
+        }
+      } else if (msg.type === "hangup") {
         session.close();
         transport?.close();
       }

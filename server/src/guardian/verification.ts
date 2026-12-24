@@ -41,6 +41,8 @@ export async function verifyFamilyClaim(opts: {
   contact: Contact;
   claimText: string;
   protectedName: string;
+  /** Simulator only: place no call or text; the dashboard user answers for the contact. */
+  simulate?: boolean;
   onResult: (v: Verification, outcome: VerificationOutcome) => void;
 }): Promise<Verification> {
   const channels: string[] = [];
@@ -59,6 +61,16 @@ export async function verifyFamilyClaim(opts: {
   const timer = setTimeout(() => resolveVerification(v.id, "unreachable", "No answer by voice or text in time"), config.VERIFICATION_TIMEOUT_SECONDS * 1000);
   const entry: Pending = { verificationId: v.id, callId: opts.callId, contact: opts.contact, protectedName: opts.protectedName, callSid: null, timer, onResult: opts.onResult };
   pending.set(v.id, entry);
+
+  if (opts.simulate) {
+    v = updateVerification(v.id, {
+      status: "ringing",
+      channels: ["simulator"],
+      detail: `Simulator: no call or text was sent. Answer for ${firstName(opts.contact.name)} from the dashboard.`,
+    })!;
+    publish(v);
+    return v;
+  }
 
   if (!features.calls) {
     clearTimeout(timer);

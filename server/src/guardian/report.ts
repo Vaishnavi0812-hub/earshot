@@ -50,7 +50,7 @@ export async function summarizeCall(input: {
         ? `${input.protectedName} was persuaded this time. Practice makes the next one easier.`
         : input.outcome === "genuine"
           ? `A genuine call. Earshot stayed in the background.`
-          : `${input.protectedName} kept their money and information safe.`,
+          : `${input.protectedName} stayed safe: no money or details were given away.`,
     redFlags: input.fallbackFlags.slice(0, 4),
     whatWentWell: input.outcome === "complied" ? [] : ["Did not hand over money or private numbers"],
     nextTime: ["Say \"I'll call you back\" and hang up", "Call family on a number you already know"],

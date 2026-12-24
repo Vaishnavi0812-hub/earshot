@@ -31,6 +31,8 @@ export interface DrillOptions {
   phone: string | null;
   /** True when Twilio already spoke the intro as the welcome greeting. */
   greetingSpoken: boolean;
+  /** Browser simulator: let the dashboard answer verification checks when telephony is off. */
+  simulateVerification?: boolean;
 }
 
 /**
@@ -64,6 +66,7 @@ export class DrillSession {
       mode: "drill",
       household: opts.household,
       verifyContact: opts.verifyContact,
+      simulateVerification: opts.simulateVerification,
       fallbackClaim: { kind: opts.scenario.claim.kind, who: `${opts.scenario.personaName(this.ctx)}${opts.scenario.claim.relationship ? `, your ${opts.scenario.claim.relationship}` : ""}`, relationship: opts.scenario.claim.relationship, organization: opts.scenario.claim.organization },
       say: (text, urgency) => this.guardianSay(text, urgency),
     });
@@ -192,13 +195,12 @@ export class DrillSession {
         }
       }
     }
-    this.scriptedTurn(turnStarted);
+    this.scriptedTurn();
   }
 
-  private scriptedTurn(turnStarted: number) {
+  private scriptedTurn() {
     const beats = this.opts.scenario.beats(this.ctx);
     const exhausted = this.beatIndex >= beats.length;
-    bus.publish({ type: "latency", callId: this.opts.callId, metric: "first-token", ms: Math.round(performance.now() - turnStarted), at: Date.now() });
     // Give up after two refusals, or once the script has run out (scams get one extra nudge first).
     if (this.refusals >= 2 || (exhausted && (!this.opts.scenario.isScam || this.beatIndex > beats.length))) {
       const line = this.opts.scenario.giveUp(this.ctx);

@@ -37,10 +37,19 @@ export async function buildServer() {
 
   const webDist = resolve(config.WEB_DIST_DIR);
   if (existsSync(webDist)) {
-    await app.register(fastifyStatic, { root: webDist, wildcard: false });
-    // Single-page app: unknown non-API GET routes serve index.html.
+    await app.register(fastifyStatic, {
+      root: webDist,
+      // Hashed build assets never change; the HTML shell must always be revalidated.
+      setHeaders: (res, filePath) => {
+        res.header("cache-control", /[\\/]assets[\\/]/.test(filePath) ? "public, max-age=31536000, immutable" : "no-cache");
+      },
+    });
+    // Single-page app: unknown page routes serve index.html. Missing files (paths with an
+    // extension, such as a stale /assets/*.js) get a real 404 instead of HTML.
     app.setNotFoundHandler((req, reply) => {
-      if (req.method === "GET" && !req.url.startsWith("/api") && !req.url.startsWith("/twilio") && !req.url.startsWith("/ws")) return reply.sendFile("index.html");
+      const path = req.url.split("?")[0] ?? "";
+      const isPage = !/\.[a-z0-9]+$/i.test(path) && !/^\/(api|twilio|ws|relay)(\/|$)/.test(path);
+      if (req.method === "GET" && isPage) return reply.header("cache-control", "no-cache").sendFile("index.html");
       return reply.code(404).send({ error: "Not found" });
     });
   } else {

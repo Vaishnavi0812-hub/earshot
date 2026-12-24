@@ -6,6 +6,7 @@ import {
   blockNumber,
   createCall,
   deleteContact,
+  findContactByPhone,
   getCall,
   getContact,
   getHousehold,
@@ -127,6 +128,8 @@ export async function registerApi(app: FastifyInstance) {
     scope.post("/api/contacts", async (req, reply) => {
       const parsed = ContactInput.safeParse(req.body);
       if (!parsed.success) return bad(reply, parsed.error);
+      const existing = findContactByPhone(parsed.data.phone);
+      if (existing) return reply.code(409).send({ error: `${existing.name} already has that number.` });
       return upsertContact(parsed.data);
     });
     scope.put("/api/contacts/:id", async (req, reply) => {

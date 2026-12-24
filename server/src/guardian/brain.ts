@@ -31,6 +31,8 @@ export interface BrainOptions {
   verifyContact?: Contact | null;
   /** Claim to assume when no model is available to extract one (drills only). */
   fallbackClaim?: Claim | null;
+  /** Browser simulator without telephony: the dashboard user answers the check in place of the contact. */
+  simulateVerification?: boolean;
 }
 
 const WHISPER_COOLDOWN_MS = 6000;
@@ -124,6 +126,15 @@ export class GuardianBrain {
     // cooldown allows. A dangerous tactic is never silently dropped.
     const urgent = fresh.filter((h) => h.weight >= HIGH_WEIGHT).sort((a, b) => b.weight - a.weight)[0];
     if (urgent) this.warnAboutTactic(urgent);
+
+    // Without a model analysis, infer the script stage from the tactics heard so far.
+    if (!this.analysis) {
+      const next = ruleStage(this.ruleTacticIds);
+      if (STAGE_ORDER.indexOf(next) > STAGE_ORDER.indexOf(this.stage)) {
+        this.stage = next;
+        this.publishRisk("rules");
+      }
+    }
 
     // Without a model, fall back to the scenario's known claim once pressure appears.
     if (!features.llm && this.opts.fallbackClaim && scoreTactics(this.ruleTacticIds) >= 25) this.handleClaim(this.opts.fallbackClaim);
@@ -240,7 +251,8 @@ export class GuardianBrain {
       this.whisper(lines.noContactForFamily(name, claim.who), "normal", "verify-no-contact", true);
       return;
     }
-    if (!features.calls) {
+    const simulate = !features.calls && Boolean(this.opts.simulateVerification);
+    if (!features.calls && !simulate) {
       bus.publish({ type: "notice", callId: this.opts.callId, level: "warn", text: "Telephony isn't configured, so live verification is unavailable.", at: Date.now() });
       this.whisper(lines.noContactForFamily(name, claim.who), "normal", "verify-no-contact", true);
       return;
@@ -252,6 +264,7 @@ export class GuardianBrain {
       contact,
       claimText: claim.who,
       protectedName: name,
+      simulate,
       onResult: (v, outcome) => this.onVerificationResult(v, outcome, contact),
     }).catch((err) => log.error("verification failed to start", err));
   }
@@ -323,7 +336,7 @@ export class GuardianBrain {
 
   private publishRisk(source: "rules" | "model") {
     bus.publish({ type: "risk", callId: this.opts.callId, risk: this.risk, stage: this.stage, tactics: [...this.tactics.values()], source, at: Date.now() });
-    addEvent(this.opts.callId, "risk", { risk: this.risk, stage: this.stage, tactics: [...this.tactics.keys()], source });
+    addEvent(this.opts.callId, "risk", { risk: this.risk, stage: this.stage, tactics: [...this.tactics.values()], source });
   }
 
   summaryForConsult(): string {
@@ -353,4 +366,17 @@ export function findFamilyContact(claim: Claim): Contact | null {
   if (byRelation) return byRelation;
   const grand = /grand/.test(who) ? contacts.find((c) => /grand/.test(c.relationship.toLowerCase())) : null;
   return grand ?? null;
+}
+
+const STAGE_ORDER = ["opening", "trust_building", "pressure", "request", "extraction", "resolved"];
+
+/** Rough scam-script stage from rule hits, used only when no model analysis exists. */
+function ruleStage(ids: Iterable<string>): string {
+  const set = new Set(ids);
+  const has = (...xs: string[]) => xs.some((x) => set.has(x));
+  if (has("request_ssn", "request_card", "request_code", "remote_access")) return "extraction";
+  if (has("payment_gift_card", "payment_crypto", "payment_wire", "payment_cash_courier", "prize_fee", "refund_overpayment")) return "request";
+  if (has("urgency", "threat_arrest", "secrecy")) return "pressure";
+  if (has("family_emergency", "authority_government", "authority_bank", "authority_tech")) return "trust_building";
+  return "opening";
 }
