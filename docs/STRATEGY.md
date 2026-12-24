@@ -100,7 +100,9 @@ Scores are 1–5 per criterion, weighted equally to match the official rubric. "
 ## 6. Decision: Earshot
 
 > **Earshot: a guardian on every call.**
-> An AI that stays within earshot of an older adult's phone calls. It screens risky callers, listens for scam tactics as the conversation unfolds, and **privately whispers guidance that only the protected person hears**. It also alerts family by SMS, and runs **consented scam fire drills** with AI scammer personas so people can practise before it is real.
+> An AI that stays within earshot of an older adult's phone calls. When a caller claims to be someone ("Grandma, it's Jake", "this is your bank's fraud department"), Earshot **verifies the claim out of band while the call continues**. It reaches the real Jake on his own phone, or points to the institution's official line, then **privately whispers the result** to the protected person. The scammer cannot hear it. Earshot also scores scam tactics turn by turn, stops a person mid-sentence before they read out card digits, alerts family by SMS, and runs **consented scam fire drills** so people can practise before it is real.
+>
+> **Principle: verify, don't classify.** See [RESEARCH.md](RESEARCH.md) for the literature review behind this choice. Real-time classifiers already exist but suffer false positives, and voice-clone detection fails over phone lines. No system we found automates out-of-band verification during a live call.
 
 ### Why it wins against the alternatives
 - **Innovation:** No mainstream product *speaks* to the victim privately during a live scam call. Earshot uses Twilio Conference **coaching** so the scammer cannot hear the guardian. That moment is unique and memorable.
@@ -124,11 +126,13 @@ Scores are 1–5 per criterion, weighted equally to match the official rubric. "
 1. **Live Guardian (protected line).** Calls to the protected number pass through Earshot:
    - *Pre-call trust check*: trusted contacts connect directly. Unknown callers are scored using STIR/SHAKEN attestation, Lookup line type and the block list.
    - *Guardian joins as a coach*: it hears the conversation, scores risk turn by turn, and **whispers** to the protected person only.
+   - *Out-of-band verification (OOBV)*: when the caller claims an identity, the guardian extracts the claim and checks it in parallel. **Family claims**: an automated voice call to the real person's saved number ("Are you on the phone with Margaret right now?"), with an SMS YES/NO fallback. If no one can be reached, it suggests the family safe word. **Institution claims**: it gives the official number from a vetted directory and offers to connect to it. The verdict is whispered: *"I just reached the real Jake. He's at home and he is not calling you."*
    - *Escalation*: on high risk it SMS-alerts the family contact with the caller, tactics and a live-call link. It can put the caller on hold for a private "time-out".
    - *After the call*: a summary, risk timeline and one-tap block.
 2. **Scam Fire Drill (practice call).** The family member (or senior) enrolls a verified number, picks a scenario (government agent, grandchild in trouble, bank fraud department, tech support, prize winner), and Earshot calls:
    - an **AI scammer persona** applies realistic pressure, reacting to what the person says;
    - the **guardian voice** intervenes when the person is at risk, and stops them **mid-sentence** if they begin to say card or SSN digits;
+   - if the scenario impersonates family, the guardian runs a **real out-of-band verification call** to the enrolled family number, when one is provided;
    - saying "**Guardian**" or pressing **0** summons the guardian at any time;
    - the call ends with a debrief and a **resilience score** shown on the dashboard.
 3. **Family dashboard.** Live call view (two-voice transcript, live risk gauge, detected tactics), call history, drill results, trusted contacts and settings.
