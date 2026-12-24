@@ -44,7 +44,7 @@ export const lines = {
   safeWordHeard: (name: string) => `${name}, they said your family safe word.`,
 
   institution: (name: string, org: string, official: string) =>
-    `${name}, this caller says they're from ${org}. The real ${org} won't pressure you on a call they started. Hang up and call ${official} yourself.`,
+    `${name}, this caller says they're from ${org}. A genuine call from ${org} won't rush you or ask for codes. Hang up and call ${official} yourself.`,
 
   consultDefault: (name: string, summary: string) =>
     `I'm here, ${name}. ${summary} My advice is to say "I'll call you back" and hang up. Would you like to keep going, or end the call?`,
