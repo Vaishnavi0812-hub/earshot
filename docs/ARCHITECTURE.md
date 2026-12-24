@@ -1,0 +1,93 @@
+# Earshot Architecture
+
+## System overview
+
+```mermaid
+flowchart LR
+  subgraph PSTN["Phone network"]
+    Caller(["Unknown caller"])
+    Senior(["Protected person"])
+    Family(["Real family member"])
+  end
+
+  subgraph Twilio
+    Num["Earshot number<br/>Voice webhook + SMS"]
+    Conf["Conference<br/>caller + protected + coach"]
+    CR1["Conversation Relay<br/>guardian coach leg"]
+    CR2["Conversation Relay<br/>verification call"]
+    CR3["Conversation Relay<br/>practice call"]
+    Lookup["Lookup v2<br/>line type"]
+    Verify["Verify<br/>consent OTP"]
+    SMS["Messaging"]
+  end
+
+  subgraph Server["Earshot server (Node.js, Fastify)"]
+    WH["Webhooks<br/>signature-validated"]
+    Relay["/relay WebSocket<br/>session router"]
+    Brain["Guardian brain<br/>rules + model analysis<br/>policy + OOB verification"]
+    Drill["Drill session<br/>persona + guardian"]
+    Live["Live guardian session"]
+    Ver["Verifier session"]
+    DB[("SQLite")]
+    API["REST + live WebSocket"]
+  end
+
+  LLM["Language model<br/>streaming + structured output"]
+  Web["Family dashboard<br/>React"]
+
+  Caller --> Num --> WH
+  WH -- "TwiML: park caller" --> Conf
+  Conf -- "ring" --> Senior
+  Conf -- "coach leg (only the protected<br/>person hears it)" --> CR1
+  CR1 <--> Relay
+  Relay --> Live --> Brain
+  Brain -- "identity claim" --> CR2 --> Family
+  Brain -- "SMS YES/NO" --> SMS --> Family
+  Family -- "reply" --> SMS --> WH
+  CR2 <--> Relay --> Ver
+  WH --> Lookup
+  CR3 <--> Relay --> Drill --> Brain
+  Brain <--> LLM
+  Drill <--> LLM
+  Brain --> DB
+  API --> DB
+  Web <--> API
+  API --> Verify
+```
+
+## Key flows
+
+### Practice call (scam fire drill)
+1. The family member signs in and verifies the target number. **Twilio Verify** sends an OTP, which records consent.
+2. `POST /api/drills` places a call. Its TwiML is `<Connect><ConversationRelay>` with two `<Language>` entries (the guardian and persona voices), `partialPrompts`, DTMF and speaker events. The guardian's disclosure plays as the `welcomeGreeting`.
+3. `/relay` receives `setup`, and the **DrillSession** speaks the persona's opening.
+4. On each turn:
+   - **Partial prompts** go through `detectDisclosure`. If card or SSN digits start, the guardian speaks at once (`interruptible:false`), and the persona's `preemptible` speech is cut.
+   - **Final prompts** update the transcript (redacted). The persona streams its reply token by token. If no first token arrives within `LLM_FIRST_TOKEN_TIMEOUT_MS`, a scripted line plays instead.
+   - The **guardian brain** names high-weight tactics instantly (rules). It runs model analysis asynchronously, which returns risk, stage, identity claim and a whisper.
+   - An **identity claim** triggers out-of-band verification (below).
+   - Saying **"Guardian"** or pressing **0** opens a private consultation.
+5. The call ends when the persona gives up, the person complies, the person hangs up, or the time limit is reached. The guardian debriefs, then a resilience score and a model-written summary are stored. If the person hung up, the debrief goes by SMS.
+
+### Live protection
+1. An inbound call reaches the Earshot number:
+   - **blocked** numbers are rejected;
+   - **trusted contacts** are dialled straight through;
+   - everyone else is assessed (STIR/SHAKEN `StirVerstat` plus Lookup v2 line type) and parked in a Conference after a short protection notice.
+2. The protected person is rung into the Conference. Once they answer, Earshot adds a **coach participant** (`coaching=true`, `callSidToCoach` set to the protected leg). That leg dials the guardian number, whose webhook returns `<Connect><ConversationRelay>` (role `guardian`).
+3. The coach leg hears the mixed conversation. Its speech reaches **only the protected person**.
+4. On wake word or high risk, the caller is put **on hold** (Participants API) for a private time-out. Saying "hang up" **removes the caller**. At risk 80 or above, family contacts receive an SMS alert.
+
+### Out-of-band verification ("verify, don't classify")
+1. A family identity claim is matched to a saved contact, by name or relationship.
+2. In parallel, Earshot places a **voice call** (Conversation Relay, role `verifier`, answering-machine detection) and sends an **SMS** to the number the family saved. It never uses anything the caller supplied.
+3. The first answer wins: spoken yes or no, DTMF 1 or 2, or an SMS reply. A timeout counts as unreachable.
+4. The verdict is whispered to the protected person: *confirmed* lowers risk and stays out of the way; *denied* raises risk to 97 and triggers a time-out; *unreachable* falls back to the family safe word or "call them yourself".
+5. Institution claims are answered with an **official callback channel** (directory plus the household's saved bank number), never a number from the caller.
+
+## Reliability and safety
+- **Signature validation** on every webhook and on the Relay WebSocket upgrade (`X-Twilio-Signature`).
+- **`applicationReconnect`**: sessions are keyed by CallSid and survive socket drops. Outbound messages are buffered while detached, and a 6-second grace period applies before a session is treated as over.
+- **Graceful degradation**: model unavailable, slow or declined leads to scripted persona lines and template guardian lines. A missing contact or missing telephony gives honest guidance rather than a pretend check.
+- **Privacy**: every transcript fragment passes `redact()` (spoken or written digit runs of 4 or more) **before** storage, the dashboard feed or any model call. Safe words are never returned by the API.
+- **Abuse controls**: an access-code session with a signed httpOnly cookie, login and drill rate limits, a destination country allow-list, OTP consent before any practice call, and a disclosure at the start of every practice call.
