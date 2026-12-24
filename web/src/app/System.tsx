@@ -14,7 +14,7 @@ export default function System() {
         { ok: s.features.publicUrl, title: "Public HTTPS address", body: "Twilio must reach this server's webhooks and the Conversation Relay WebSocket.", env: "PUBLIC_BASE_URL" },
         { ok: s.features.calls, title: "Phone calls", body: "Needs the two above plus an Earshot phone number. Without it, practice runs in the browser simulator.", env: "TWILIO_PHONE_NUMBER" },
         { ok: s.features.verify, title: "Consent codes (Twilio Verify)", body: "Practice calls confirm consent with a texted code. Without it, the signed-in family member vouches for consent.", env: "TWILIO_VERIFY_SERVICE_SID" },
-        { ok: s.features.llm, title: "Language model", body: "Drives the practice caller and the conversation analysis. Without it, callers follow a script and the guardian runs on its rules.", env: "ANTHROPIC_API_KEY · LLM_MODEL" },
+        { ok: s.features.llm, title: "Language model", body: "Drives the practice caller and the conversation analysis. Without it, callers follow a script and the guardian runs on its rules.", env: "GEMINI_API_KEY or ANTHROPIC_API_KEY · LLM_MODEL" },
         { ok: s.features.auth, title: "Dashboard access code", body: "Protects this dashboard. Without it, anyone who can reach the server can open it.", env: "ACCESS_CODE" },
       ]
     : [];

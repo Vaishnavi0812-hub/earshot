@@ -1,11 +1,10 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import { bus } from "../bus.js";
 import { config, features } from "../config.js";
 import { addEvent, getCall, updateCall, type Contact, type Household } from "../db.js";
 import { GuardianBrain, type BrainOptions, type Urgency } from "../guardian/brain.js";
 import { lines } from "../guardian/lines.js";
 import { resilienceScore, summarizeCall, type Outcome } from "../guardian/report.js";
-import { FirstTokenTimeout, streamSpeech } from "../llm.js";
+import { FirstTokenTimeout, streamSpeech, type ChatMessage } from "../llm.js";
 import { logger } from "../log.js";
 import type { InboundMessage, RelayTransport } from "../relay/protocol.js";
 import { VoiceOut } from "../relay/voice.js";
@@ -46,8 +45,8 @@ export class DrillSession {
   private readonly brain: GuardianBrain;
   private readonly ctx: ScenarioContext;
   private phase: Phase = "intro";
-  private personaHistory: Anthropic.MessageParam[] = [];
-  private consultHistory: Anthropic.MessageParam[] = [];
+  private personaHistory: ChatMessage[] = [];
+  private consultHistory: ChatMessage[] = [];
   private beatIndex = 0;
   private refusals = 0;
   private llmFailures = 0;

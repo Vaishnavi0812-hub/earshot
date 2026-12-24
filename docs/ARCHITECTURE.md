@@ -32,7 +32,7 @@ flowchart LR
     API["REST + live WebSocket"]
   end
 
-  LLM["Language model<br/>streaming + structured output"]
+  LLM["Language model<br/>Gemini (free tier) or Anthropic<br/>streaming + structured output"]
   Web["Family dashboard<br/>React"]
 
   Caller --> Num --> WH
@@ -98,7 +98,8 @@ flowchart LR
 ## Reliability and safety
 - **Signature validation** on every webhook and on the Relay WebSocket upgrade (`X-Twilio-Signature`).
 - **`applicationReconnect`**: sessions are keyed by CallSid and survive socket drops. Outbound messages are buffered while detached, and a 6-second grace period applies before a session is treated as over.
-- **Graceful degradation**: model unavailable, slow or declined leads to scripted persona lines and template guardian lines. A missing contact or missing telephony gives honest guidance rather than a pretend check.
+- **Model providers**: `server/src/llm.ts` puts the Gemini API and the Anthropic Messages API behind one interface (streamed speech plus schema-checked structured output), chosen by `LLM_PROVIDER`. A 429 from either starts a one-minute cool-down in which every call goes straight to the fallbacks, so free-tier limits cost a minute of scripted lines rather than dead air.
+- **Graceful degradation**: model unavailable, slow, rate limited or declined leads to scripted persona lines and template guardian lines. A missing contact or missing telephony gives honest guidance rather than a pretend check.
 - **Privacy**: every transcript fragment passes `redact()` (spoken or written digit runs of 4 or more) **before** storage, the dashboard feed or any model call. Safe words are never returned by the API.
 - **Disclosure interception**: lead-ins ("my card number is") and offers ("should I read you the code?") both trigger a stop before any digits are spoken.
 - **Safe startup**: with `PUBLIC_BASE_URL` set or `NODE_ENV=production`, the server refuses to start without an `ACCESS_CODE` of at least 8 characters and a `SESSION_SECRET` of at least 32 characters, and refuses to skip Twilio signature checks.

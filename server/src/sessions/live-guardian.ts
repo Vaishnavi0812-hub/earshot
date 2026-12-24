@@ -1,11 +1,10 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import { bus } from "../bus.js";
 import { features } from "../config.js";
 import { addEvent, getCall, getHousehold, updateCall } from "../db.js";
 import { GuardianBrain } from "../guardian/brain.js";
 import { lines } from "../guardian/lines.js";
 import { summarizeCall } from "../guardian/report.js";
-import { streamSpeech } from "../llm.js";
+import { streamSpeech, type ChatMessage } from "../llm.js";
 import { alertFamily, attachGuardianSession, dropCaller, holdCaller } from "../live/protection.js";
 import { logger } from "../log.js";
 import type { InboundMessage, RelayTransport } from "../relay/protocol.js";
@@ -24,7 +23,7 @@ export class LiveGuardianSession {
   private readonly brain: GuardianBrain;
   private readonly household = getHousehold();
   private privateTalk = false;
-  private consultHistory: Anthropic.MessageParam[] = [];
+  private consultHistory: ChatMessage[] = [];
   private finalized = false;
   private callerLeft = false;
   private autoTimeoutUsed = false;

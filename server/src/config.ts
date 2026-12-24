@@ -39,7 +39,13 @@ const schema = z.object({
   /** Use Lookup v2 line type intelligence for unknown inbound callers (billed per lookup). */
   TWILIO_LOOKUP_ENABLED: bool(true),
 
+  /** Which model provider to use: anthropic or gemini. Defaults to gemini when only GEMINI_API_KEY is set. */
+  LLM_PROVIDER: z.enum(["anthropic", "gemini"]).optional(),
   ANTHROPIC_API_KEY: optional,
+  /** Google AI Studio key for the Gemini API (has a free tier). */
+  GEMINI_API_KEY: optional,
+  /** Testing only: point the Gemini client at another endpoint. */
+  GEMINI_BASE_URL: optional,
   /** Model used for spoken replies (personas, guardian consultations). */
   LLM_MODEL: optional,
   /** Model used for per-turn risk analysis and summaries. Defaults to LLM_MODEL. */
@@ -90,6 +96,9 @@ export const features = {
   },
   get llm(): boolean {
     return Boolean(config.LLM_MODEL);
+  },
+  get llmProvider(): "anthropic" | "gemini" {
+    return config.LLM_PROVIDER ?? (config.GEMINI_API_KEY && !config.ANTHROPIC_API_KEY ? "gemini" : "anthropic");
   },
   get auth(): boolean {
     return Boolean(config.ACCESS_CODE);
