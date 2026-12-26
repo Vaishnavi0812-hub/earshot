@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { config } from "./config.js";
 
-export type CallMode = "drill" | "live" | "sim" | "demo";
+export type CallMode = "drill" | "live" | "sim" | "demo" | "advice";
 export type CallStatus = "queued" | "ringing" | "in-progress" | "completed" | "failed" | "no-answer" | "busy" | "canceled";
 
 export interface CallRecord {

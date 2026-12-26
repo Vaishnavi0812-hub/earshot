@@ -98,3 +98,29 @@ test("simulator: a confirmed identity check reassures", async () => {
   const { whisper } = await runFamilyDrill("confirmed");
   assert.match(whisper.text ?? "", /Jake/);
 });
+
+test("second opinion on the public demo: the visitor answers the check, and real contacts are never used", async () => {
+  // A saved contact that matches the story must not be touched by the public demo.
+  upsertContact({ name: "Jake Real", relationship: "grandson", phone: "+14155550177", notify: true, verifier: true });
+  const demo = client("/ws/demo");
+  await demo.ready;
+  demo.send({ type: "start", scenarioId: "second-opinion" });
+  const started = await demo.waitFor((m) => m.type === "started");
+  const callId = started.callId!;
+  demo.send({ type: "say", text: "My grandson called from jail. He needs bail money in gift cards and said to keep it secret.", final: true });
+
+  const ev = (m: Msg & { event?: { type: string; verification?: Msg["verification"] & { contactName: string } } }) => m.type === "event" && m.event?.type === "verification";
+  type Ev = { event: { type: string; text?: string; kind?: string; verification: { id: string; status: string; channels: string[]; contactName: string } } };
+  await demo.waitFor((m) => m.type === "event" && (m as unknown as Ev).event.kind === "advice-offer");
+  demo.send({ type: "dtmf", digit: "1" });
+  const ringing = (await demo.waitFor((m) => ev(m) && (m as unknown as Ev).event.verification.status === "ringing")) as unknown as Ev;
+  assert.deepEqual(ringing.event.verification.channels, ["simulator"]);
+  assert.equal(ringing.event.verification.contactName, "Jake");
+  demo.send({ type: "verify", verificationId: ringing.event.verification.id, answer: "denied" });
+  await demo.waitFor((m) => m.type === "event" && (m as unknown as Ev).event.kind === "advice-denied");
+  demo.send({ type: "say", text: "No, that's all. Thank you.", final: true });
+  await demo.waitFor((m) => m.type === "event" && (m as unknown as Ev).event.kind === "advice-goodbye");
+  assert.equal(getCall(callId)?.outcome, "verified_scam");
+  assert.equal(getCall(callId)?.mode, "demo");
+  demo.ws.close();
+});

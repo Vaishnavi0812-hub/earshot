@@ -91,7 +91,7 @@ export default function Try() {
                 {scenario && (
                   <motion.div className="row wrap try-go" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
                     <button className="btn btn-primary btn-lg" onClick={() => setRunning(true)}>
-                      <Play size={18} /> Answer the call
+                      <Play size={18} /> {scenario.mode === "advice" ? "Call Earshot" : "Answer the call"}
                     </button>
                     {!demo.data.llm && <span className="hint">This server has no language model configured, so the caller follows a script. The guardian runs in full.</span>}
                   </motion.div>

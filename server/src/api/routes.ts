@@ -26,7 +26,7 @@ import { findFamilyContact } from "../guardian/brain.js";
 import { lines } from "../guardian/lines.js";
 import { dropCaller, endConference, getLiveCall, holdCaller } from "../live/protection.js";
 import { logger } from "../log.js";
-import { getScenario, SCENARIOS, scenarioView, STAND_IN_CONTACT } from "../scenarios.js";
+import { getScenario, SCENARIOS, SECOND_OPINION_VIEW, scenarioView, STAND_IN_CONTACT } from "../scenarios.js";
 import { checkVerification, hangUp, placeCall, startVerification } from "../twilio/client.js";
 import { conversationRelayTwiml } from "../twilio/twiml.js";
 import { codeMatches, isAuthenticated, rateLimiter, requireAuth, SESSION_COOKIE } from "./auth.js";
@@ -82,7 +82,7 @@ export async function registerApi(app: FastifyInstance) {
       enabled: config.PUBLIC_DEMO,
       llm: features.llm,
       practiceNumber: practiceLine ? (config.TWILIO_PHONE_NUMBER ?? null) : null,
-      scenarios: config.PUBLIC_DEMO ? SCENARIOS.map((s) => scenarioView(s, { protectedName: "Margaret", familyContact: STAND_IN_CONTACT })) : [],
+      scenarios: config.PUBLIC_DEMO ? [SECOND_OPINION_VIEW, ...SCENARIOS.map((s) => scenarioView(s, { protectedName: "Margaret", familyContact: STAND_IN_CONTACT }))] : [],
     };
   });
 
@@ -159,7 +159,7 @@ export async function registerApi(app: FastifyInstance) {
     // scenarios
     scope.get("/api/scenarios", async () => {
       const ctx = { protectedName: getHousehold().protectedName, familyContact: findFamilyContact({ kind: "family", who: "grandson", relationship: "grandson" }) };
-      return SCENARIOS.map((s) => scenarioView(s, ctx));
+      return [...SCENARIOS.map((s) => scenarioView(s, ctx)), SECOND_OPINION_VIEW];
     });
 
     // consent for practice calls

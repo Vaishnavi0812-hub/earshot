@@ -48,6 +48,25 @@ export async function registerTwilioRoutes(app: FastifyInstance) {
       const p = req.body as Params;
       const q = req.query as Record<string, string | undefined>;
       const digit = p.Digits || q.default || "1";
+      if (digit === "6") {
+        // The second-opinion line: describe a worrying call and get a check.
+        const household = getHousehold();
+        const own = Boolean(household.protectedPhone && p.From === household.protectedPhone);
+        const call = createCall({ mode: "advice", fromNumber: p.To ?? null, toNumber: p.From ?? null, twilioSid: p.CallSid ?? null, status: "in-progress" });
+        addEvent(call.id, "practice-line", { digit });
+        bus.publish({ type: "call.started", callId: call.id, call });
+        return xml(
+          reply,
+          conversationRelayTwiml({
+            role: "advice",
+            params: { callId: call.id, ownPhone: own ? "1" : "0" },
+            welcomeGreeting: lines.adviceGreeting(own ? household.protectedName : null),
+            greetingVoice: "guardian",
+            dtmf: true,
+            hints: "gift card,grandson,granddaughter,social security,IRS,Medicare,bank,bail,lawyer,wire transfer",
+          }),
+        );
+      }
       const scenario = getScenario(PRACTICE_MENU[digit] ?? PRACTICE_MENU["1"]!)!;
       const household = getHousehold();
       const call = createCall({ mode: "drill", scenarioId: scenario.id, fromNumber: p.To ?? null, toNumber: p.From ?? null, twilioSid: p.CallSid ?? null, status: "in-progress" });

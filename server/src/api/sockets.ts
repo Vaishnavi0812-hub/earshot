@@ -2,12 +2,13 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
 import { z } from "zod";
 import { bus, type LiveEvent } from "../bus.js";
-import { config } from "../config.js";
+import { config, features } from "../config.js";
 import { createCall, getContact, getHousehold, getVerification, type Contact, type Household } from "../db.js";
 import { resolveVerification } from "../guardian/verification.js";
 import { logger } from "../log.js";
 import { SimulatorTransport } from "../relay/server.js";
-import { getScenario, STAND_IN_CONTACT } from "../scenarios.js";
+import { getScenario, SECOND_OPINION_ID, STAND_IN_CONTACT } from "../scenarios.js";
+import { AdviceSession } from "../sessions/advice.js";
 import { DrillSession } from "../sessions/drill.js";
 import { isAuthenticated, rateLimiter } from "./auth.js";
 
@@ -85,7 +86,7 @@ export async function registerSockets(app: FastifyInstance) {
 }
 
 function runSimulator(socket: WebSocket, req: FastifyRequest, opts: { demo: boolean }) {
-  let session: DrillSession | null = null;
+  let session: DrillSession | AdviceSession | null = null;
   let transport: SimulatorTransport | null = null;
   let callId: string | null = null;
   let unsubscribe: (() => void) | null = null;
@@ -110,6 +111,32 @@ function runSimulator(socket: WebSocket, req: FastifyRequest, opts: { demo: bool
       const allowed = opts.demo ? demoIpLimiter(req.ip) && demoGlobalLimiter("all") : simLimiter(req.ip);
       if (!allowed) {
         send({ type: "error", error: opts.demo ? "The public demo is busy right now. Please try again a little later." : "Too many simulations. Try again in a few minutes." });
+        return;
+      }
+      if (msg.scenarioId === SECOND_OPINION_ID) {
+        const household = opts.demo ? DEMO_HOUSEHOLD : getHousehold();
+        const call = createCall({ mode: opts.demo ? "demo" : "sim", scenarioId: SECOND_OPINION_ID, status: "in-progress" });
+        callId = call.id;
+        if (opts.demo) demoCalls.add(call.id);
+        unsubscribe = bus.subscribe((event: LiveEvent) => {
+          if ("callId" in event && event.callId === call.id) send({ type: "event", event });
+        });
+        transport = new SimulatorTransport(socket);
+        session = new AdviceSession({
+          callId: call.id,
+          household,
+          transport,
+          addressName: household.protectedName,
+          // The family's simulator may reach real contacts when telephony is set up; the public demo never does.
+          verificationMode: !opts.demo && features.calls ? "real" : "dashboard",
+          useSavedContacts: !opts.demo,
+          phone: null,
+          greetingSpoken: false,
+          maxSeconds: opts.demo ? DEMO_MAX_SECONDS : undefined,
+        });
+        send({ type: "started", callId: call.id, protectedName: household.protectedName, contactName: null });
+        bus.publish({ type: "call.started", callId: call.id, call });
+        session.start();
         return;
       }
       const scenario = getScenario(msg.scenarioId);

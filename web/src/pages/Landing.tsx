@@ -297,6 +297,39 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* ---------- second opinion ---------- */}
+      <section className="lsec second" id="second-opinion">
+        <div className="second-grid">
+          <motion.div className="sec-head" {...reveal}>
+            <div className="eyebrow">The second-opinion line</div>
+            <h2>
+              Already hung up? <span className="italic-halo">Call Earshot.</span>
+            </h2>
+            <p className="dim">
+              Most scam calls happen when nobody is set up to listen. So anyone can ring the Earshot number, press 6 and describe the call in their own words. Earshot names
+              the warning signs, and if the caller claimed to be family, it checks with that person on the number the family saved, then tells you what they said. If money
+              has already gone, it walks you through what to do next.
+            </p>
+            <Link to="/try" className="btn btn-ghost" style={{ marginTop: 18 }}>
+              <Sparkles size={16} /> Try it in your browser
+            </Link>
+          </motion.div>
+          <motion.div className="second-call card" {...reveal} aria-label="Example second-opinion call">
+            {[
+              ["you", "A young man said he was my grandson Jake. He's been arrested, needs bail in gift cards, and begged me not to tell his mother."],
+              ["earshot", "That sounds like a scam. Real authorities never ask for bail in gift cards, or for secrecy. Would you like me to check with Jake right now?"],
+              ["you", "Yes, please."],
+              ["earshot", "Jake says that wasn't him. That call was a scam, so please don't send anything."],
+            ].map(([who, text], i) => (
+              <div key={i} className={`second-line second-${who}`}>
+                <span className="mono muted">{who === "you" ? "You" : "Earshot"}</span>
+                <p>{text}</p>
+              </div>
+            ))}
+          </motion.div>
+        </div>
+      </section>
+
       {/* ---------- twilio ---------- */}
       <section className="lsec" id="twilio">
         <motion.div className="sec-head" {...reveal}>

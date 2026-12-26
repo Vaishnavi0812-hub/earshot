@@ -41,6 +41,15 @@ const QUICK = [
   "No. I'm going to hang up now.",
 ];
 
+/** Ready-made descriptions for the second-opinion line. */
+const QUICK_ADVICE = [
+  "My grandson Jake just called. He's in jail and needs bail money, and said not to tell his parents.",
+  "Someone from the IRS said I'd be arrested today unless I paid with gift cards.",
+  "My bank's fraud team called and asked me to read back a code they texted me.",
+  "Yes, please check.",
+  "No, that's all. Thank you.",
+];
+
 function pickVoice(lang: string, avoid?: SpeechSynthesisVoice | null) {
   const voices = window.speechSynthesis?.getVoices() ?? [];
   const exact = voices.filter((v) => v.lang.toLowerCase().startsWith(lang.toLowerCase()));
@@ -65,6 +74,7 @@ export function Simulator({
   /** Replaces the default end-of-session panel; receives the finished call once its debrief arrives. */
   renderEnded?: (call: CallState["call"], restart: () => void) => ReactNode;
 }) {
+  const advice = scenario.mode === "advice";
   const toast = useToast();
   const [callState, setCallState] = useState<CallState>(emptyCall);
   const [state, setState] = useState<SimState>("idle");
@@ -225,17 +235,33 @@ export function Simulator({
         <h3 className="serif" style={{ fontSize: 28 }}>
           Ready when you are.
         </h3>
-        <p className="dim">
-          This runs the same guardian and the same {scenario.persona} persona as a real practice call. You play {protectedName}: speak with your microphone or type. Earshot's
-          whispers are spoken in a different voice.
-        </p>
-        <ul className="sim-tips dim">
-          <li>
-            Say <b>“Guardian”</b> or press <b>0</b> for a private time-out.
-          </li>
-          <li>Start reading out a card number to see Earshot stop you mid-sentence.</li>
-          <li>Push back, or hang up, and see how the debrief scores it.</li>
-        </ul>
+        {advice ? (
+          <>
+            <p className="dim">
+              This is the second-opinion line, the same one that answers when someone presses 6 on the Earshot number. You are {protectedName}, and a call just worried
+              you: describe it with your microphone or by typing.
+            </p>
+            <ul className="sim-tips dim">
+              <li>Say who the caller claimed to be and what they wanted.</li>
+              <li>If they claimed to be family, Earshot offers to check with that person. Answer the check yourself as the stand-in.</li>
+              <li>Mention that you already paid, and hear what to do next.</li>
+            </ul>
+          </>
+        ) : (
+          <>
+            <p className="dim">
+              This runs the same guardian and the same {scenario.persona} persona as a real practice call. You play {protectedName}: speak with your microphone or type. Earshot's
+              whispers are spoken in a different voice.
+            </p>
+            <ul className="sim-tips dim">
+              <li>
+                Say <b>“Guardian”</b> or press <b>0</b> for a private time-out.
+              </li>
+              <li>Start reading out a card number to see Earshot stop you mid-sentence.</li>
+              <li>Push back, or hang up, and see how the debrief scores it.</li>
+            </ul>
+          </>
+        )}
         <div className="row wrap">
           <button className="btn btn-primary" onClick={start} disabled={state === "connecting"}>
             {state === "connecting" ? <span className="spinner" /> : <Volume2 size={16} />} Start simulation
@@ -261,7 +287,7 @@ export function Simulator({
       {state === "live" ? (
         <motion.div className="sim-controls card" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
           <div className="sim-quick">
-            {QUICK.map((q) => (
+            {(advice ? QUICK_ADVICE : QUICK).map((q) => (
               <button key={q} className="chip" onClick={() => say(q)}>
                 {q}
               </button>
@@ -285,7 +311,7 @@ export function Simulator({
             )}
             <input
               className="input"
-              placeholder={listening ? interim || "Listening…" : `Reply as ${protectedName}…`}
+              placeholder={listening ? interim || "Listening…" : advice ? "Tell Earshot about the call…" : `Reply as ${protectedName}…`}
               value={text}
               onChange={(e) => setText(e.target.value)}
               aria-label="Your reply"
@@ -296,9 +322,20 @@ export function Simulator({
           </form>
           <div className="spread wrap">
             <div className="row" style={{ gap: 6 }}>
-              <button className="btn btn-sm" onClick={() => send({ type: "dtmf", digit: "0" })}>
-                Press 0 · Guardian
-              </button>
+              {advice ? (
+                <>
+                  <button className="btn btn-sm" onClick={() => send({ type: "dtmf", digit: "1" })}>
+                    Press 1 · Yes
+                  </button>
+                  <button className="btn btn-sm" onClick={() => send({ type: "dtmf", digit: "2" })}>
+                    Press 2 · No
+                  </button>
+                </>
+              ) : (
+                <button className="btn btn-sm" onClick={() => send({ type: "dtmf", digit: "0" })}>
+                  Press 0 · Guardian
+                </button>
+              )}
               <button
                 className="btn btn-sm btn-ghost"
                 onClick={() => {

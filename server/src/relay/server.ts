@@ -5,6 +5,7 @@ import { config, publicWsUrl } from "../config.js";
 import { getCall, getContact, getHousehold } from "../db.js";
 import { logger } from "../log.js";
 import { getScenario, STAND_IN_CONTACT } from "../scenarios.js";
+import { AdviceSession } from "../sessions/advice.js";
 import { DrillSession } from "../sessions/drill.js";
 import { LiveGuardianSession } from "../sessions/live-guardian.js";
 import { VerifierSession } from "../sessions/verifier.js";
@@ -109,6 +110,25 @@ function createSession(setup: SetupMessage, transport: RelayTransport): Session 
         phone: call.toNumber,
         greetingSpoken: true,
         verificationMode: practiceLine ? "practice" : "real",
+      });
+      s.start();
+      return s;
+    }
+    case "advice": {
+      const call = p.callId ? getCall(p.callId) : null;
+      if (!call) return null;
+      const household = getHousehold();
+      // Only the protected person, calling from their own phone, gets real checks with the family.
+      const own = p.ownPhone === "1";
+      const s = new AdviceSession({
+        callId: call.id,
+        household,
+        transport,
+        addressName: own ? household.protectedName : null,
+        verificationMode: own ? "real" : "practice",
+        useSavedContacts: own,
+        phone: call.toNumber,
+        greetingSpoken: true,
       });
       s.start();
       return s;

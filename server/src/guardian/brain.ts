@@ -386,7 +386,7 @@ export function findFamilyContact(claim: Claim): Contact | null {
 const STAGE_ORDER = ["opening", "trust_building", "pressure", "request", "extraction", "resolved"];
 
 /** Rough scam-script stage from rule hits, used only when no model analysis exists. */
-function ruleStage(ids: Iterable<string>): string {
+export function ruleStage(ids: Iterable<string>): string {
   const set = new Set(ids);
   const has = (...xs: string[]) => xs.some((x) => set.has(x));
   if (has("request_ssn", "request_card", "request_code", "remote_access")) return "extraction";

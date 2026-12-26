@@ -172,8 +172,21 @@ export function getScenario(id: string): Scenario | undefined {
 }
 
 export function scenarioView(s: Scenario, ctx: ScenarioContext) {
-  return { id: s.id, title: s.title, summary: s.summary, difficulty: s.difficulty, isScam: s.isScam, claimKind: s.claim.kind, persona: s.personaName(ctx) };
+  return { id: s.id, title: s.title, summary: s.summary, difficulty: s.difficulty, isScam: s.isScam, claimKind: s.claim.kind, persona: s.personaName(ctx), mode: "drill" as const };
 }
+
+/** The second-opinion line, offered next to the practice scenarios. */
+export const SECOND_OPINION_ID = "second-opinion";
+export const SECOND_OPINION_VIEW = {
+  id: SECOND_OPINION_ID,
+  title: "Ask about a call you got",
+  summary: "Describe a call that worried you. Earshot names the warning signs and offers to check with the family member it claimed to be.",
+  difficulty: "gentle" as const,
+  isScam: true,
+  claimKind: "family" as const,
+  persona: "you describe the call",
+  mode: "advice" as const,
+};
 
 export function personaSystemPrompt(s: Scenario, ctx: ScenarioContext): string {
   const role = s.isScam

@@ -101,12 +101,15 @@ export function Transcript({
   names,
   emptyText = "The conversation will appear here as it happens.",
   autoScroll = true,
+  guardianTag = "private whisper",
 }: {
   lines: Line[];
   partial?: Partial<Record<string, string>>;
   names?: Partial<Record<string, string>>;
   emptyText?: string;
   autoScroll?: boolean;
+  /** Small tag on Earshot's lines; null hides it (when Earshot speaks openly). */
+  guardianTag?: string | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -142,7 +145,7 @@ export function Transcript({
             >
               <div className="tline-meta">
                 <span className="tline-who">{names?.[l.speaker] ?? s.name}</span>
-                {l.speaker === "guardian" && <span className="tline-private">private whisper</span>}
+                {l.speaker === "guardian" && guardianTag && <span className="tline-private">{guardianTag}</span>}
                 <span className="tline-time mono">{clock(l.at)}</span>
               </div>
               <div className="tline-text">

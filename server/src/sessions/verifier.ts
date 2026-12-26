@@ -1,5 +1,5 @@
 import { addEvent } from "../db.js";
-import { classifyAnswer, getPendingVerification, resolveVerification, updateVerificationProgress } from "../guardian/verification.js";
+import { classifyAnswer, getPendingVerification, resolveVerification, updateVerificationProgress, verifierRepeat } from "../guardian/verification.js";
 import { logger } from "../log.js";
 import type { InboundMessage, RelayTransport } from "../relay/protocol.js";
 import { VoiceOut } from "../relay/voice.js";
@@ -42,7 +42,7 @@ export class VerifierSession {
     if (result === "unclear") {
       this.attempts++;
       if (this.attempts < 2) {
-        this.say(`Sorry, was that a yes or a no? Are you on the phone with ${protectedName} right now? You can also press 1 for yes, 2 for no.`);
+        this.say(verifierRepeat(protectedName, entry.timing));
       } else {
         this.say("No problem. I've sent you a text as well; just reply yes or no. Goodbye.");
         this.endSoon();
@@ -56,7 +56,7 @@ export class VerifierSession {
       this.say(`Thank you, ${first}. I'll let ${protectedName} know it's really you.`);
       resolveVerification(this.verificationId, "confirmed", `${entry.contact.name} confirmed by voice (${how})`);
     } else {
-      this.say(`Thank you for telling me, ${first}. I'll warn ${protectedName} right away. You may want to call them yourself soon.`);
+      this.say(`Thank you for telling me, ${first}. I'll let ${protectedName} know right away. You may want to call them yourself soon.`);
       resolveVerification(this.verificationId, "denied", `${entry.contact.name} said it is not them (${how})`);
     }
     this.endSoon();

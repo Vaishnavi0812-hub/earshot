@@ -16,6 +16,7 @@ interface Pending {
   protectedName: string;
   callSid: string | null;
   timer: NodeJS.Timeout;
+  timing: Timing;
   onResult: (v: Verification, outcome: VerificationOutcome) => void;
 }
 
@@ -24,8 +25,20 @@ const PRACTICE_ANSWER_MS = 6000;
 
 const firstName = (name: string) => name.split(" ")[0] ?? name;
 
-export function verifierGreeting(contactName: string, protectedName: string): string {
-  return `Hi ${firstName(contactName)}, this is Earshot, the call guardian for ${protectedName}. Someone saying they're you is on the phone with ${protectedName} right now. Is that you? Please say yes or no, or press 1 for yes, 2 for no.`;
+/** live: the claimed caller is on the line now. recent: the call already ended and the person asked Earshot about it. */
+export type Timing = "live" | "recent";
+
+export function verifierGreeting(contactName: string, protectedName: string, timing: Timing = "live"): string {
+  return timing === "recent"
+    ? `Hi ${firstName(contactName)}, this is Earshot, the call guardian for ${protectedName}. ${protectedName} just had a phone call from someone who said they were you. Was that you? Please say yes or no, or press 1 for yes, 2 for no.`
+    : `Hi ${firstName(contactName)}, this is Earshot, the call guardian for ${protectedName}. Someone saying they're you is on the phone with ${protectedName} right now. Is that you? Please say yes or no, or press 1 for yes, 2 for no.`;
+}
+
+/** The repeat question when an answer was unclear. */
+export function verifierRepeat(protectedName: string, timing: Timing): string {
+  return timing === "recent"
+    ? `Sorry, was that a yes or a no? Did you just call ${protectedName}? You can also press 1 for yes, 2 for no.`
+    : `Sorry, was that a yes or a no? Are you on the phone with ${protectedName} right now? You can also press 1 for yes, 2 for no.`;
 }
 
 function publish(v: Verification) {
@@ -47,6 +60,7 @@ export async function verifyFamilyClaim(opts: {
    * practice: place no call or text; a stand-in answers "not me" after a short pause (phone demo line).
    */
   simulate?: "dashboard" | "practice";
+  timing?: Timing;
   onResult: (v: Verification, outcome: VerificationOutcome) => void;
 }): Promise<Verification> {
   const channels: string[] = [];
@@ -64,7 +78,7 @@ export async function verifyFamilyClaim(opts: {
 
   const timer = setTimeout(() => resolveVerification(v.id, "unreachable", "No answer by voice or text in time"), config.VERIFICATION_TIMEOUT_SECONDS * 1000);
   timer.unref();
-  const entry: Pending = { verificationId: v.id, callId: opts.callId, contact: opts.contact, protectedName: opts.protectedName, callSid: null, timer, onResult: opts.onResult };
+  const entry: Pending = { verificationId: v.id, callId: opts.callId, contact: opts.contact, protectedName: opts.protectedName, callSid: null, timer, timing: opts.timing ?? "live", onResult: opts.onResult };
   pending.set(v.id, entry);
 
   if (opts.simulate === "dashboard") {
@@ -103,7 +117,7 @@ export async function verifyFamilyClaim(opts: {
       twiml: conversationRelayTwiml({
         role: "verifier",
         params: { verificationId: v.id, callId: opts.callId },
-        welcomeGreeting: verifierGreeting(opts.contact.name, opts.protectedName),
+        welcomeGreeting: verifierGreeting(opts.contact.name, opts.protectedName, entry.timing),
         greetingVoice: "guardian",
         dtmf: true,
         hints: "yes,no,it's me,not me",
@@ -114,7 +128,9 @@ export async function verifyFamilyClaim(opts: {
     }),
     sendSms(
       opts.contact.phone,
-      `Earshot: someone claiming to be you is on a call with ${opts.protectedName} right now. Is it you? Reply YES or NO.`,
+      entry.timing === "recent"
+        ? `Earshot: ${opts.protectedName} just had a call from someone saying they were you. Was it you? Reply YES or NO.`
+        : `Earshot: someone claiming to be you is on a call with ${opts.protectedName} right now. Is it you? Reply YES or NO.`,
     ),
   ]);
 

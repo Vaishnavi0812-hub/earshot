@@ -47,9 +47,16 @@ export const OUTCOME_COPY: Record<string, { label: string; tone: "sage" | "ember
   trusted: { label: "Saved contact", tone: "sage" },
   blocked: { label: "Blocked", tone: "sage" },
   unanswered: { label: "Not answered", tone: "dusk" },
+  verified_scam: { label: "Scam confirmed", tone: "sage" },
+  verified_genuine: { label: "Confirmed genuine", tone: "sage" },
+  unverified: { label: "Couldn't verify", tone: "halo" },
+  advised: { label: "Advice given", tone: "dusk" },
 };
 
-export const MODE_COPY: Record<string, string> = { drill: "Practice call", live: "Protected call", sim: "Simulator", demo: "Try-it demo" };
+/** The second-opinion line, whichever channel it ran on. */
+export const isAdvice = (call: { mode: string; scenarioId?: string | null }) => call.mode === "advice" || call.scenarioId === "second-opinion";
+
+export const MODE_COPY: Record<string, string> = { drill: "Practice call", live: "Protected call", sim: "Simulator", demo: "Try-it demo", advice: "Second opinion" };
 
 /** Minimal async-resource hook with reload and optimistic replace. */
 export function useResource<T>(load: () => Promise<T>, deps: unknown[] = []) {

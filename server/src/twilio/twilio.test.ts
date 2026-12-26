@@ -18,7 +18,7 @@ process.env.TWILIO_LOOKUP_ENABLED = "false";
 process.env.LOG_LEVEL = "error";
 
 const { buildServer } = await import("../app.js");
-const { blockNumber, createCall, saveHousehold, upsertContact, listVerifications } = await import("../db.js");
+const { blockNumber, createCall, getCall, saveHousehold, upsertContact, listVerifications } = await import("../db.js");
 const { default: WebSocket } = await import("ws");
 
 let app: Awaited<ReturnType<typeof buildServer>>;
@@ -95,6 +95,35 @@ test("the practice line runs a drill on the same call, with an announced stand-i
   const v = listVerifications(callId!)[0]!;
   assert.deepEqual(v.channels, ["practice"]);
   assert.equal(v.status, "denied");
+  r.ws.close();
+});
+
+test("press 6: the second-opinion line names the warning signs and checks with a stand-in", async () => {
+  const menu = await webhook("/twilio/voice/inbound", { From: "+15550001111", To: "+15550009999", CallSid: "CA-menu-6" });
+  assert.match(menu, /press 6/);
+  const twiml = await webhook("/twilio/voice/practice-choice", { Digits: "6", From: "+15550001111", To: "+15550009999", CallSid: "CA-advice" });
+  assert.match(twiml, /name="role" value="advice"/);
+  assert.match(twiml, /name="ownPhone" value="0"/);
+  assert.match(twiml, /Did a call just worry you/);
+  const callId = /name="callId" value="([^"]+)"/.exec(twiml)?.[1];
+  assert.ok(callId);
+
+  const r = relay({ role: "advice", callId: callId!, ownPhone: "0" }, "CA-advice");
+  await r.ready;
+  r.say("My grandson just called. He's in jail and needs bail money in gift cards, and said not to tell anyone.");
+  await until(() => /signs of a scam/.test(r.spoken("en-GB")));
+  await until(() => /Would you like me to check/.test(r.spoken("en-GB")), 10_000);
+  // A caller who isn't the protected person never reaches the household's real contacts.
+  assert.match(r.spoken("en-GB"), /stand-in/);
+  r.say("Yes please.");
+  await until(() => /My stand-in for Jake says that wasn't them/.test(r.spoken("en-GB")), 15_000);
+  r.say("No, that's all, thank you.");
+  await until(() => /You did the right thing by checking/.test(r.spoken("en-GB")));
+  const v = listVerifications(callId!)[0]!;
+  assert.deepEqual(v.channels, ["practice"]);
+  assert.equal(v.status, "denied");
+  await until(() => getCall(callId!)?.outcome === "verified_scam", 5_000);
+  assert.equal(getCall(callId!)?.mode, "advice");
   r.ws.close();
 });
 

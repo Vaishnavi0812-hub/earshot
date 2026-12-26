@@ -3,7 +3,7 @@ import { config, publicHttpUrl, publicWsUrl } from "../config.js";
 
 const { VoiceResponse } = twilio.twiml;
 
-export type RelayRole = "drill" | "guardian" | "verifier";
+export type RelayRole = "drill" | "guardian" | "verifier" | "advice";
 
 export interface RelayOptions {
   role: RelayRole;
@@ -93,8 +93,9 @@ export function practiceMenuTwiml(protectedName: string | null): string {
   const voice = { voice: "Polly.Amy-Neural" as never };
   gather.say(
     voice,
-    `Hello${protectedName ? ` ${protectedName}` : ""}, this is Earshot, a call guardian that helps people spot phone scams. Let's practise. ` +
-      "I'll connect you to a pretend scammer, and I'll coach you privately along the way. " +
+    `Hello${protectedName ? ` ${protectedName}` : ""}, this is Earshot, a call guardian that helps people spot phone scams. ` +
+      "If a call just worried you, press 6, and tell me about it. " +
+      "Or let's practise: I'll connect you to a pretend scammer, and coach you privately along the way. " +
       "Press 1 for a grandchild in trouble. Press 2 for the tax office. Press 3 for your bank's fraud team. Press 4 for a computer support call. Or press 5 for a genuine call from family.",
   );
   response.say(voice, "Let's start with the first one.");

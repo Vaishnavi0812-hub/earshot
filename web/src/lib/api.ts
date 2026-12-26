@@ -1,4 +1,4 @@
-export type CallMode = "drill" | "live" | "sim" | "demo";
+export type CallMode = "drill" | "live" | "sim" | "demo" | "advice";
 export type CallStatus = "queued" | "ringing" | "in-progress" | "completed" | "failed" | "no-answer" | "busy" | "canceled";
 
 export interface CallSummary {
@@ -84,6 +84,8 @@ export interface Scenario {
   isScam: boolean;
   claimKind: "family" | "institution";
   persona: string;
+  /** drill: a practice scam call. advice: the second-opinion line. */
+  mode?: "drill" | "advice";
 }
 
 export interface Status {

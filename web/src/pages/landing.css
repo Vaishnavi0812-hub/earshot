@@ -534,3 +534,55 @@
     align-items: start;
   }
 }
+
+/* ---------- second opinion ---------- */
+.second-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+}
+.second-call {
+  display: grid;
+  gap: 14px;
+  padding: 26px;
+}
+.second-line {
+  display: grid;
+  gap: 4px;
+  max-width: 88%;
+}
+.second-line p {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  line-height: 1.5;
+}
+.second-you {
+  justify-self: end;
+  text-align: right;
+}
+.second-you p {
+  background: rgba(243, 237, 226, 0.06);
+  border: 1px solid var(--line);
+}
+.second-earshot p {
+  font-family: var(--serif);
+  background: var(--halo-soft);
+  border: 1px solid rgba(233, 196, 106, 0.28);
+}
+@media (max-width: 900px) {
+  .second-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .second-line {
+    max-width: 100%;
+  }
+}
+.second .sec-head {
+  margin-bottom: 0;
+}
+.second .sec-head .btn {
+  justify-self: start;
+}

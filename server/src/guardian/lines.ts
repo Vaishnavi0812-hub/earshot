@@ -69,4 +69,57 @@ export const lines = {
           : `Well done, ${name}. You didn't give them what they wanted.`;
     return `That's the end of the practice. ${verdict} ${flagText} Your family can see the full results. Goodbye for now.`;
   },
+
+  // ---------- second opinion line ----------
+  adviceGreeting: (name: string | null) =>
+    `Hello${name ? ` ${name}` : ""}, this is Earshot. Did a call just worry you? Tell me about it in your own words: who did they say they were, and what did they want you to do?`,
+
+  adviceAck: () => "Thank you for telling me. Let me think about that with you.",
+
+  adviceNeedMore: () => "I'm listening. Who did they say they were, and what did they ask you to do?",
+
+  adviceVerdict: (hits: TacticHit[]) => {
+    if (!hits.length) return "From what you've told me, I don't hear the usual signs of a scam, but it's always fine to check.";
+    const top = [...hits].sort((a, b) => b.weight - a.weight).slice(0, 2);
+    return `That has the signs of a scam. ${top.map((h) => h.explanation).join(" ")}`;
+  },
+
+  adviceRecovery: () =>
+    "Don't worry, you can still act. If you paid with a gift card, call the number on the back of the card right away and ask them to freeze it. If you paid or shared details any other way, call your bank on the number on your card. And don't send anything more.",
+
+  adviceGeneral: () => "The safest rule is simple: don't send money or share details until you've checked with someone you trust, on a number you already have.",
+
+  adviceOfferCheck: (claimWho: string, contactName: string) =>
+    `They said they were ${claimWho}. Would you like me to check with ${contactName} right now? I'll call and text ${contactName} on the number your family saved. Say yes or no.`,
+
+  adviceOfferCheckPractice: (claimWho: string, contactName: string) =>
+    `They said they were ${claimWho}. Would you like me to check? For this demo, a stand-in answers for ${contactName}; for a real family, I'd call and text ${contactName}'s saved number. Say yes or no.`,
+
+  adviceNoContact: (claimWho: string) =>
+    `They said they were ${claimWho}. Voices can be faked. Please call them yourself on the number you already have, before you send anything.`,
+
+  adviceInstitution: (org: string, official: string) =>
+    `They said they were from ${org}. Don't use any number they gave you. If you want to check, call ${official} yourself.`,
+
+  adviceChecking: (contactName: string) => `Okay. I'm reaching ${contactName} now. Stay on the line; this usually takes under a minute.`,
+
+  adviceStillChecking: (contactName: string) => `Still waiting to hear from ${contactName}. Stay with me.`,
+
+  adviceDenied: (contactName: string) =>
+    `${contactName} says that wasn't them. So that call was a scam. Please don't send money or share any details. If you already did, call your bank on the number on your card straight away.`,
+
+  adviceDeniedPractice: (contactName: string) =>
+    `My stand-in for ${contactName} says that wasn't them. On a real check, that answer comes from ${contactName}'s own phone. So that call was a scam: don't send anything.`,
+
+  adviceConfirmed: (contactName: string) =>
+    `Good news: ${contactName} says it really was them. Even so, if anyone asks for gift cards, wire transfers or secrecy, talk it through with ${contactName} directly first.`,
+
+  adviceUnreachable: (contactName: string) =>
+    `I couldn't reach ${contactName} just now. Until you've spoken to ${contactName} yourself, on a number you know, please don't send anything.`,
+
+  adviceDeclined: () => "That's fine. Just remember: don't send money or share details until you've checked with someone you trust.",
+
+  adviceAnythingElse: () => "Is there anything else about that call you'd like to ask me?",
+
+  adviceGoodbye: (name: string | null) => `You did the right thing by checking${name ? `, ${name}` : ""}. Goodbye for now, and call me any time.`,
 };

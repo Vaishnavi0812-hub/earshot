@@ -3,7 +3,7 @@ import { Ban, Pause, PhoneOff, Play, ShieldAlert, UserX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { RiskDial, Transcript, useToast, VerificationCard } from "../components/ui";
 import { api, type CallerSignals } from "../lib/api";
-import { duration, formatPhone, MODE_COPY, OUTCOME_COPY } from "../lib/format";
+import { duration, formatPhone, isAdvice, MODE_COPY, OUTCOME_COPY } from "../lib/format";
 import { isActive, type CallState } from "../lib/live";
 
 export function useNow(active: boolean, every = 1000) {
@@ -52,6 +52,7 @@ export function LiveCallPanel({
     }
   };
 
+  const advice = isAdvice(call);
   const names = {
     caller: call.mode === "live" ? "Caller" : "Practice caller",
     protected: protectedName,
@@ -77,7 +78,7 @@ export function LiveCallPanel({
 
       <div className="livecall-body">
         <div className="livecall-transcript card">
-          <Transcript lines={state.lines} partial={state.partial} names={names} emptyText={active ? "Waiting for someone to speak…" : "No transcript was recorded."} />
+          <Transcript lines={state.lines} partial={state.partial} names={names} guardianTag={advice ? null : undefined} emptyText={active ? "Waiting for someone to speak…" : "No transcript was recorded."} />
         </div>
 
         <div className="livecall-side">
@@ -95,7 +96,7 @@ export function LiveCallPanel({
 
           <div className="card card-pad">
             <div className="eyebrow" style={{ marginBottom: 10 }}>
-              Pressure tactics heard
+              {advice ? "Warning signs in the account" : "Pressure tactics heard"}
             </div>
             {state.tactics.length === 0 ? (
               <div className="hint">None yet.</div>

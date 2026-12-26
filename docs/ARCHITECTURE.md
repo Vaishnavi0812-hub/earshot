@@ -74,6 +74,12 @@ flowchart LR
 2. `/twilio/voice/practice-choice` creates a drill and returns Conversation Relay TwiML, so the call runs the same DrillSession as above.
 3. Nothing outbound is placed for verification. An announced stand-in ("Jake", who exists only for practice) answers the check after a few seconds and says it wasn't him. The whispers say plainly that this is the practice version.
 
+### Second-opinion line (press 6)
+1. Anyone who rings the Earshot number can press 6 and describe a call that worried them. `/twilio/voice/practice-choice` returns Conversation Relay TwiML with role `advice`.
+2. The **AdviceSession** runs rules on each description (tactics, a claimed identity, whether money already went) and, in parallel, a model assessment that returns risk, tactics, the claimed identity and any harm done. A short spoken acknowledgement covers the model's thinking time; a streamed reply names the warning signs in plain words.
+3. **Family claim**: Earshot offers to check and, on "yes" (or keypad 1), runs the same out-of-band verification as a live call, worded for a call that already ended ("Was that you who just called Margaret?"). **Institution claim**: it gives an official channel. If money already went, it gives recovery steps (freeze the gift card, call the bank).
+4. Only the protected person, calling from their saved phone, reaches the family's real contacts. Everyone else, including judges and the public `/try` page, gets an announced stand-in.
+
 ### Public try-it page (`/try`)
 1. `GET /api/demo` is public. It lists scenarios and, when the practice line is live, its number.
 2. `/ws/demo` runs a text and voice simulator in the browser: browser speech recognition and synthesis, with the same guardian brain and persona as a phone drill.
