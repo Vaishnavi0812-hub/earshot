@@ -49,8 +49,9 @@ export default function Try() {
                 Take a scam call. <span className="italic-halo">Safely.</span>
               </h1>
               <p className="dim">
-                You'll play Margaret. A pretend scammer calls her, and Earshot listens alongside, whispering guidance only she can hear. Talk with your microphone or type.
-                When the caller claims to be family, you'll answer Earshot's check yourself, as the real relative would.
+                You'll play Margaret. Take a practice call from a pretend scammer while Earshot whispers guidance only she can hear, or describe a call that worried
+                her and let Earshot check it. Talk with your microphone or type. When a caller claims to be family, you answer Earshot's check yourself, as the real
+                relative would.
               </p>
               <div className="try-notes">
                 <span>No real call is placed and no one is contacted.</span>
