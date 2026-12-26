@@ -1,6 +1,6 @@
 import * as z from "zod/v4";
 import { bus } from "../bus.js";
-import { features } from "../config.js";
+import { config, features } from "../config.js";
 import { addEvent, createVerification, getCall, listContacts, updateCall, type Contact, type Household, type Verification } from "../db.js";
 import { findFamilyContact, ruleStage } from "../guardian/brain.js";
 import { officialChannel } from "../guardian/directory.js";
@@ -12,6 +12,7 @@ import type { InboundMessage, RelayTransport } from "../relay/protocol.js";
 import { VoiceOut } from "../relay/voice.js";
 import { TACTICS, detectTactics, redact, scoreTactics, type TacticHit, type TacticId } from "../risk/rules.js";
 import { STAND_IN_CONTACT } from "../scenarios.js";
+import { sendSms } from "../twilio/client.js";
 
 const log = logger("advice");
 
@@ -124,6 +125,8 @@ export class AdviceSession {
   private offeredContact: Contact | null = null;
   private offerRepeats = 0;
   private outcome: string = "advised";
+  /** They said money or details already went. */
+  private harm = false;
   private verdictLine = "";
   private lastStillChecking = 0;
   private busy = false;
@@ -219,6 +222,7 @@ export class AdviceSession {
     });
 
     const harm = HARM.test(story);
+    if (harm) this.harm = true;
     await this.reply(text, () => {
       const parts: string[] = [];
       if (this.tactics.size || harm) parts.push(lines.adviceVerdict([...this.tactics.values()]));
@@ -342,6 +346,7 @@ export class AdviceSession {
     // A follow-up about the same call; a new suspicious detail can still lead to a check.
     for (const hit of detectTactics(text)) if (!this.tactics.has(hit.id)) this.tactics.set(hit.id, hit);
     this.bumpRisk(scoreTactics(this.tactics.keys()));
+    if (HARM.test(text)) this.harm = true;
     await this.reply(text, () => (HARM.test(text) ? lines.adviceRecovery() : lines.adviceGeneral()));
     if (this.phase === "closing") this.say(lines.adviceAnythingElse(), "advice-anything-else");
   }
@@ -421,6 +426,7 @@ export class AdviceSession {
 
   private applyAssessment(a: Assessment) {
     this.assessment = a;
+    if (a.harmDone === "paid" || a.harmDone === "shared_details" || a.harmDone === "remote_access") this.harm = true;
     for (const id of a.tactics) {
       const t = TACTICS.find((x) => x.id === id);
       if (t && !this.tactics.has(t.id)) this.tactics.set(t.id, { id: t.id, label: t.label, explanation: t.explanation, weight: t.weight, match: "" });
@@ -475,6 +481,29 @@ export class AdviceSession {
     const call = updateCall(this.opts.callId, { status: "completed", endedAt: Date.now(), riskMax: this.riskMax, outcome: this.outcome, summary });
     bus.publish({ type: "call.ended", callId: this.opts.callId, call });
     log.info(`second opinion ${this.opts.callId} finished: ${this.outcome}`);
+    void this.alertFamily();
+  }
+
+  /**
+   * When the protected person asked from their own phone and the call was a confirmed scam,
+   * or money may already have gone, the family hears about it so someone can check in.
+   */
+  private async alertFamily() {
+    if (this.opts.verificationMode !== "real" || !features.twilio) return;
+    if (this.outcome !== "verified_scam" && !this.harm) return;
+    const name = this.opts.household.protectedName;
+    const who = this.offeredContact;
+    const recipients = listContacts().filter((c) => c.notify);
+    if (!recipients.length) return;
+    const what =
+      this.outcome === "verified_scam" && who
+        ? `${name} asked Earshot about a call from someone claiming to be ${who.name}. ${who.name} said it wasn't them: it was a scam.`
+        : `${name} asked Earshot about a call that looks like a scam.`;
+    const harm = this.harm ? ` ${name} may already have paid or shared details. Please check in with them soon.` : " Nothing was sent. A quick call to say well done would help.";
+    const link = config.PUBLIC_BASE_URL ? ` Details: ${new URL(`/app/calls/${this.opts.callId}`, config.PUBLIC_BASE_URL)}` : "";
+    await Promise.all(recipients.map((c) => sendSms(c.phone, `Earshot: ${what}${harm}${link}`)));
+    addEvent(this.opts.callId, "family.alerted", { recipients: recipients.map((c) => c.name), harm: this.harm });
+    bus.publish({ type: "notice", callId: this.opts.callId, level: "info", text: `Family told by text: ${recipients.map((c) => c.name).join(", ")}`, at: Date.now() });
   }
 
   // ---------- helpers ----------

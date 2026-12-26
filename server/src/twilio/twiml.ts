@@ -93,10 +93,9 @@ export function practiceMenuTwiml(protectedName: string | null): string {
   const voice = { voice: "Polly.Amy-Neural" as never };
   gather.say(
     voice,
-    `Hello${protectedName ? ` ${protectedName}` : ""}, this is Earshot, a call guardian that helps people spot phone scams. ` +
-      "If a call just worried you, press 6, and tell me about it. " +
-      "Or let's practise: I'll connect you to a pretend scammer, and coach you privately along the way. " +
-      "Press 1 for a grandchild in trouble. Press 2 for the tax office. Press 3 for your bank's fraud team. Press 4 for a computer support call. Or press 5 for a genuine call from family.",
+    `Hello${protectedName ? ` ${protectedName}` : ""}, this is Earshot, the call guardian that helps people spot phone scams. ` +
+      "If a call just worried you, press 6 and tell me about it. " +
+      "Or practise with a pretend scammer while I coach you: press 1 for a grandchild in trouble, 2 for the tax office, 3 for your bank's fraud team, 4 for computer support, or 5 for a genuine call from family.",
   );
   response.say(voice, "Let's start with the first one.");
   response.redirect({ method: "POST" }, publicHttpUrl("/twilio/voice/practice-choice?default=1"));

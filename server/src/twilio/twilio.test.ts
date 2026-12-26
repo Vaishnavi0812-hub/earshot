@@ -72,7 +72,7 @@ async function until(fn: () => boolean, ms = 15_000) {
 test("before setup, the Earshot number answers with the practice menu", async () => {
   const twiml = await webhook("/twilio/voice/inbound", { From: "+15550001111", To: "+15550009999", CallSid: "CA-menu" });
   assert.match(twiml, /<Gather[^>]+action="https:\/\/earshot\.example\/twilio\/voice\/practice-choice"/);
-  assert.match(twiml, /Press 1 for a grandchild in trouble/);
+  assert.match(twiml, /press 1 for a grandchild in trouble/);
 });
 
 test("the practice line runs a drill on the same call, with an announced stand-in check", async () => {
