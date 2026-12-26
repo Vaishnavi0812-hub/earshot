@@ -115,4 +115,5 @@ flowchart LR
 ## Running it
 - `npm run setup` installs both packages; `npm run build` builds the web app and the server; `npm start` serves everything from one port.
 - `npm run dev:server` and `npm run dev:web` run with reload during development; `npm test` runs the server test suite.
+- **Render (free plan)**: `render.yaml` is a Blueprint for one Docker web service. The public address comes from Render (`RENDER_EXTERNAL_URL`), `SESSION_SECRET` is generated, and secrets are entered in the Render dashboard. Free services sleep after 15 minutes without traffic, so an uptime monitor pinging `/api/health` keeps the number answering. The free disk is wiped on restart: `EARSHOT_SEED` (copied from the Family page) restores the household and contacts at startup.
 - The `Dockerfile` builds a production image that runs as a non-root user, keeps the database on a `/data` volume and checks `/api/health`.

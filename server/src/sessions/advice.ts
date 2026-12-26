@@ -96,6 +96,15 @@ function rulesClaim(text: string, ids: Set<TacticId>): Claim | null {
   return null;
 }
 
+/** "Jake, your grandson", "your grandson" or whatever was said, for speaking back. */
+function familyWho(c: { who: string; relationship: string; name: string }): string {
+  const rel = c.relationship.trim().toLowerCase();
+  const name = c.name.trim();
+  if (rel && name) return `${name}, your ${rel}`;
+  if (rel) return `your ${rel}`;
+  return c.who || "a relative";
+}
+
 const SPEECH_SYSTEM = (name: string | null, signals: string) => `You are Earshot, a calm, kind phone guardian for older adults. ${name ? `You are speaking with ${name}.` : ""} The person on the line is telling you about a phone call they received and wants a second opinion. That call has already ended; they are now on a separate call with you.
 Warning signs our rules found in what they said so far: ${signals}.
 Reply in two or three short spoken sentences, in everyday words:
@@ -103,7 +112,7 @@ Reply in two or three short spoken sentences, in everyday words:
 - Don't assume whether they paid or shared anything; only advise on it if they say so.
 - If they already paid: for a gift card, call the number on the back of the card straight away and ask to freeze it; for a bank payment or shared card details, call their bank on the number on their own card. Tell them not to send anything more.
 - If the caller rings back, they can simply hang up.
-- If you don't yet know who the caller claimed to be or what they wanted, ask one short question about that.
+- Only ask a question if you don't yet know who the caller claimed to be or what they wanted; then ask one short question about that. Otherwise don't end with a question, because Earshot asks its own follow-up next.
 - Never offer to call, text or check with anyone; Earshot does that separately. Never ask for card numbers, codes or account details.
 This is a phone call: no lists, no symbols, no markdown.`;
 
@@ -241,7 +250,7 @@ export class AdviceSession {
   }
 
   private claimFrom(a: Assessment | null, story: string): Claim | null {
-    if (a && a.claim.kind !== "none") return a.claim;
+    if (a && a.claim.kind !== "none") return a.claim.kind === "family" ? { ...a.claim, who: familyWho(a.claim) } : a.claim;
     return rulesClaim(story, new Set(this.tactics.keys()));
   }
 

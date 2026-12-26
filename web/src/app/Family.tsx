@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Ban, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Ban, Copy, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Empty, ErrorNote, Skeleton, Toggle, useToast } from "../components/ui";
 import { api, type Contact, type Household } from "../lib/api";
@@ -27,6 +27,7 @@ export default function Family() {
         <div className="stack" style={{ gap: 18 }}>
           <ContactsCard />
           <BlockedCard />
+          <HostingCard />
         </div>
       </div>
     </div>
@@ -326,6 +327,38 @@ function BlockedCard() {
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+/** Free hosting plans can wipe the disk on restart; this setup restores itself from EARSHOT_SEED. */
+function HostingCard() {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const copy = async () => {
+    setBusy(true);
+    try {
+      const { seed } = await api.seed();
+      await navigator.clipboard.writeText(seed);
+      toast("Setup copied. Paste it into EARSHOT_SEED in your host's settings.", "ok");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Couldn't copy the setup", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card card-pad stack">
+      <h3 className="serif">Keep this setup when the server restarts</h3>
+      <p className="dim">
+        Free hosting plans can wipe saved data when they restart. Copy this setup into the <span className="mono">EARSHOT_SEED</span> setting on your host, and Earshot
+        restores it automatically. Safe words are left out.
+      </p>
+      <div>
+        <button className="btn btn-sm" onClick={copy} disabled={busy}>
+          {busy ? <span className="spinner" /> : <Copy size={15} />} Copy setup
+        </button>
+      </div>
     </section>
   );
 }

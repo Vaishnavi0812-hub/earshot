@@ -180,6 +180,7 @@ export const api = {
   deleteContact: (id: string) => request<{ ok: true }>("DELETE", `/api/contacts/${id}`),
 
   scenarios: () => request<Scenario[]>("GET", "/api/scenarios"),
+  seed: () => request<{ seed: string }>("GET", "/api/seed"),
 
   consent: (phone: string) => request<{ consented: boolean; method: "otp" | "operator" }>("GET", `/api/consent/${encodeURIComponent(phone)}`),
   consentStart: (phone: string) => request<{ method: "otp" | "operator"; consented: boolean }>("POST", "/api/consent/start", { phone }),

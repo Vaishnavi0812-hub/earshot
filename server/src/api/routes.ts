@@ -26,6 +26,7 @@ import { findFamilyContact } from "../guardian/brain.js";
 import { lines } from "../guardian/lines.js";
 import { dropCaller, endConference, getLiveCall, holdCaller } from "../live/protection.js";
 import { logger } from "../log.js";
+import { exportSeed } from "../seed.js";
 import { getScenario, SCENARIOS, SECOND_OPINION_VIEW, scenarioView, STAND_IN_CONTACT } from "../scenarios.js";
 import { checkVerification, hangUp, placeCall, startVerification } from "../twilio/client.js";
 import { conversationRelayTwiml } from "../twilio/twiml.js";
@@ -157,6 +158,9 @@ export async function registerApi(app: FastifyInstance) {
     });
 
     // scenarios
+    // The setup as JSON, for hosts that wipe the disk on restart (see EARSHOT_SEED).
+    scope.get("/api/seed", async () => ({ seed: JSON.stringify(exportSeed()) }));
+
     scope.get("/api/scenarios", async () => {
       const ctx = { protectedName: getHousehold().protectedName, familyContact: findFamilyContact({ kind: "family", who: "grandson", relationship: "grandson" }) };
       return [...SCENARIOS.map((s) => scenarioView(s, ctx)), SECOND_OPINION_VIEW];

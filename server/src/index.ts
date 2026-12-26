@@ -2,6 +2,7 @@ import { buildServer } from "./app.js";
 import { config, features, securityProblems } from "./config.js";
 import { pruneDemoCalls } from "./db.js";
 import { logger } from "./log.js";
+import { applySeed } from "./seed.js";
 
 const log = logger("server");
 
@@ -12,6 +13,7 @@ async function main() {
     throw new Error("Refusing to start with unsafe settings (see above).");
   }
   const app = await buildServer();
+  applySeed();
   const prune = () => {
     const n = pruneDemoCalls(24 * 60 * 60_000);
     if (n) log.info(`pruned ${n} old public demo calls`);

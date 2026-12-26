@@ -140,6 +140,11 @@ export function getHousehold(): Household {
   return { ...DEFAULT_HOUSEHOLD, ...(json<Partial<Household>>(row?.value) ?? {}) };
 }
 
+/** Whether a household has ever been saved (as opposed to the defaults). */
+export function hasSavedHousehold(): boolean {
+  return Boolean(database().prepare("SELECT 1 FROM settings WHERE key = 'household'").get());
+}
+
 export function saveHousehold(patch: Partial<Household>): Household {
   const next = { ...getHousehold(), ...patch };
   database()

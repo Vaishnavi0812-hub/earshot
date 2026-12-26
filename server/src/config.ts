@@ -40,6 +40,11 @@ const schema = z.object({
   TWILIO_LOOKUP_ENABLED: bool(true),
 
   /** Which model provider to use: anthropic or gemini. Defaults to gemini when only GEMINI_API_KEY is set. */
+  /**
+   * Household setup to restore at startup when the database is empty, as JSON. For hosts whose
+   * free plans wipe the disk on restart. Copy it from the dashboard's Family page.
+   */
+  EARSHOT_SEED: optional,
   LLM_PROVIDER: z.enum(["anthropic", "gemini"]).optional(),
   ANTHROPIC_API_KEY: optional,
   /** Google AI Studio key for the Gemini API (has a free tier). */
@@ -80,6 +85,9 @@ const schema = z.object({
 export type Config = z.infer<typeof schema>;
 
 export const config: Config = schema.parse(process.env);
+
+// On Render, the service's own https address is provided, so PUBLIC_BASE_URL can be left empty.
+if (!config.PUBLIC_BASE_URL && process.env.RENDER_EXTERNAL_URL) config.PUBLIC_BASE_URL = process.env.RENDER_EXTERNAL_URL.replace(/\/+$/, "");
 
 export const features = {
   get twilio(): boolean {

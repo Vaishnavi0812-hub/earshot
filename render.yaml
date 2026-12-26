@@ -1,0 +1,35 @@
+# Render Blueprint: deploys Earshot as one Docker web service on Render's free plan.
+# Render > New > Blueprint > pick this repository. You'll be asked for the values marked sync: false.
+services:
+  - type: web
+    name: earshot
+    runtime: docker
+    plan: free
+    # Close to Twilio's US1 region, which keeps call audio latency low.
+    region: virginia
+    healthCheckPath: /api/health
+    envVars:
+      # Public https address: read automatically from Render (RENDER_EXTERNAL_URL).
+      - key: ACCESS_CODE
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_PHONE_NUMBER
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: LLM_MODEL
+        value: gemini-3.1-flash-lite
+      - key: LLM_MODEL_FAST
+        value: gemini-3.5-flash-lite
+      # demo: every caller reaches the practice line and the second-opinion line (best for judging).
+      - key: INBOUND_MODE
+        value: demo
+      - key: ALLOWED_COUNTRY_PREFIXES
+        value: "+1,+91"
